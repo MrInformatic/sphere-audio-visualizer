@@ -94,7 +94,7 @@ jobs:
         
       # butler itself instead of a container action, which only runs on Linux runners
       - name: Install butler
-        uses: jdno/setup-butler@v2
+        uses: jdno/setup-butler@v2.0.0
 
       - name: Publish to itch.io
         run: butler push dist/${{ matrix.archive }} mrinformatic/sphere-audio-visualizer:${{ matrix.itch-channel }} --userversion ${{ github.ref_name }}
