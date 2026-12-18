@@ -10,6 +10,8 @@ jobs:
     runs-on: ${{ matrix.host }}
 
     strategy:
+      # A failing platform should not cancel the release of the others.
+      fail-fast: false
       matrix:
         include:
           - target: x86_64-pc-windows-msvc
@@ -90,11 +92,11 @@ jobs:
           draft: true
           overwrite: true
         
-      - uses: manleydev/butler-publish-itchio-action@master
+      # butler itself instead of a container action, which only runs on Linux runners
+      - name: Install butler
+        uses: jdno/setup-butler@v2
+
+      - name: Publish to itch.io
+        run: butler push dist/${{ matrix.archive }} mrinformatic/sphere-audio-visualizer:${{ matrix.itch-channel }} --userversion ${{ github.ref_name }}
         env:
-          BUTLER_CREDENTIALS: ${{ secrets.BUTLER_CREDENTIALS }}
-          CHANNEL: ${{ matrix.itch-channel }}
-          ITCH_GAME: sphere-audio-visualizer
-          ITCH_USER: mrinformatic
-          PACKAGE: dist/${{ matrix.archive }}
-          VERSION: ${{ github.ref_name }}
+          BUTLER_API_KEY: ${{ secrets.BUTLER_CREDENTIALS }}
