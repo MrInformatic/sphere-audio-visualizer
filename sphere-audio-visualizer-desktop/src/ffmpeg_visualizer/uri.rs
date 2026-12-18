@@ -6,7 +6,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc, Arc, Mutex,
     },
-    thread,
+    thread::{self, JoinHandle},
     time::Duration,
 };
 
@@ -409,7 +409,7 @@ impl StaticURISampleSource {
         let source = Source {
             path: path.as_ref().to_path_buf(),
             channels: config.channels,
-            output_sample_rate: config.sample_rate.0,
+            output_sample_rate: config.sample_rate,
             analysis_sample_rate: sample_rate as u32,
         };
         let state = Arc::new(PlaybackState {
@@ -423,7 +423,7 @@ impl StaticURISampleSource {
             let state = state.clone();
             device
                 .build_output_stream(
-                    &config,
+                    config,
                     move |data: &mut [f32], _| state.play(data),
                     |error| eprintln!("Audio output error: {error}"),
                     None,
@@ -525,7 +525,8 @@ pub struct URIExport {
     name: String,
     total_frames: Option<u64>,
     frames: Arc<AtomicU64>,
-    finished: Arc<AtomicBool>,
+    cancelled: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
 }
 
 impl URIExport {
@@ -539,32 +540,30 @@ impl URIExport {
         open_path: impl AsRef<Path>,
         save_path: impl AsRef<Path>,
     ) -> Self {
-        let open_path = open_path.as_ref().to_path_buf();
-        let save_path = save_path.as_ref().to_path_buf();
-
-        let frames = Arc::new(AtomicU64::new(0));
-        let finished = Arc::new(AtomicBool::new(false));
-        let export = Export {
+        let export = Export::new(
             visualizer,
-            width: resulution.width,
-            height: resulution.height,
+            resulution,
             frame_rate,
             sample_rate,
-            encoding: encoding.clone(),
-            open_path: open_path.clone(),
-            save_path: save_path.clone(),
-        };
-        {
+            encoding,
+            open_path,
+            save_path,
+        );
+        let open_path = export.open_path.clone();
+        let save_path = export.save_path.clone();
+
+        let frames = Arc::new(AtomicU64::new(0));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let thread = {
             let save_path = save_path.clone();
             let frames = frames.clone();
-            let finished = finished.clone();
+            let cancelled = cancelled.clone();
             thread::spawn(move || {
-                if let Err(error) = export.run(&frames) {
+                if let Err(error) = export.run(&frames, &cancelled) {
                     eprintln!("Export of {} failed: {error}", save_path.display());
                 }
-                finished.store(true, Ordering::Release);
-            });
-        }
+            })
+        };
 
         Self {
             name: save_path
@@ -574,8 +573,17 @@ impl URIExport {
             total_frames: probe_duration(&open_path)
                 .map(|duration| (duration.as_secs_f64() * frame_rate as f64).ceil() as u64),
             frames,
-            finished,
+            cancelled,
+            thread: Some(thread),
         }
+    }
+}
+
+impl Drop for URIExport {
+    fn drop(&mut self) {
+        // A detached export would be torn down mid-frame at exit, orphaning its FFmpeg processes.
+        self.cancelled.store(true, Ordering::Relaxed);
+        let _ = self.thread.take().unwrap().join();
     }
 }
 
@@ -590,14 +598,16 @@ impl ExportProcess for URIExport {
     }
 
     fn finished(&self) -> bool {
-        self.finished.load(Ordering::Acquire)
+        self.thread.as_ref().unwrap().is_finished()
     }
 
     fn update(&mut self) {}
 }
 
-/// The export running in the background.
-struct Export {
+/// Renders a video of a file, which FFmpeg encodes and muxes with the audio
+/// of the file. [`URIExport`] runs it in the background, the `export`
+/// command in the foreground.
+pub(crate) struct Export {
     visualizer: Box<dyn OfflineVisualizer>,
     width: u32,
     height: u32,
@@ -609,7 +619,30 @@ struct Export {
 }
 
 impl Export {
-    fn run(mut self, frames: &AtomicU64) -> Result<(), String> {
+    pub(crate) fn new(
+        visualizer: Box<dyn OfflineVisualizer>,
+        resulution: &Resulution,
+        frame_rate: u64,
+        sample_rate: u64,
+        encoding: &EncodingSettings,
+        open_path: impl AsRef<Path>,
+        save_path: impl AsRef<Path>,
+    ) -> Self {
+        Self {
+            visualizer,
+            width: resulution.width,
+            height: resulution.height,
+            frame_rate,
+            sample_rate,
+            encoding: encoding.clone(),
+            open_path: open_path.as_ref().to_path_buf(),
+            save_path: save_path.as_ref().to_path_buf(),
+        }
+    }
+
+    /// Runs the export, counting the rendered frames in `frames`. Setting
+    /// `cancelled` stops it after the current frame, keeping the video so far.
+    pub(crate) fn run(mut self, frames: &AtomicU64, cancelled: &AtomicBool) -> Result<(), String> {
         let (width, height) = (self.width, self.height);
 
         let mut encoder = ffmpeg()
@@ -645,7 +678,7 @@ impl Export {
 
         // Rendering consumes the queue, which ends the writer and the encoder input, so both
         // processes are waited for even if rendering fails.
-        let rendered = self.render(&mut audio, queue, frames);
+        let rendered = self.render(&mut audio, queue, frames, cancelled);
         let written = writer.join().unwrap();
         let _ = decoder.kill();
         let _ = decoder.wait();
@@ -663,10 +696,14 @@ impl Export {
         audio: &mut impl Read,
         queue: mpsc::SyncSender<Vec<u8>>,
         frames: &AtomicU64,
+        cancelled: &AtomicBool,
     ) -> Result<(), String> {
         let (width, height) = (self.width, self.height);
         let frame_size = (width * height * 4) as usize;
         for frame in 0u64.. {
+            if cancelled.load(Ordering::Relaxed) {
+                break;
+            }
             // Integer math so the sample count per frame doesn't drift over a long track.
             let count = (frame + 1) * self.sample_rate / self.frame_rate
                 - frame * self.sample_rate / self.frame_rate;

@@ -44,8 +44,11 @@ jobs:
       - name: Install Target
         run: rustup target add ${{ matrix.target }}
 
-      - name: Install ALSA headers
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # lavapipe: a software Vulkan driver for the rendering in the end to end test
+      - name: Install ALSA headers and lavapipe
+        run: |
+          sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
+          echo "WGPU_BACKEND=vulkan" >> "$GITHUB_ENV"
         if: runner.os == 'Linux'
 
       - name: Fetch FFmpeg
@@ -54,6 +57,17 @@ jobs:
       - name: Test
         run: cargo xtask test --release --verbose --target ${{ matrix.target }}
         if: runner.os != 'macOS'
+
+      - name: End to end test
+        run: cargo xtask test --release --verbose --target ${{ matrix.target }} --package sphere-audio-visualizer-desktop --test e2e
+        if: runner.os == 'macOS'
+
+      - name: Upload end to end test frames
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-${{ matrix.archive }}
+          path: target/e2e/
 
       - name: Package
         run: cargo xtask package --target ${{ matrix.target }} --name ${{ matrix.archive }}

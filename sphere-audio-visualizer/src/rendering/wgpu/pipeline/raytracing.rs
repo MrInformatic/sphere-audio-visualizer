@@ -1,8 +1,8 @@
 use wgpu::{
-    include_wgsl, BindGroupDescriptor, BindGroupEntry, BufferUsages, Color, ColorTargetState,
-    ColorWrites, Device, FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState,
-    PrimitiveTopology, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, StoreOp, TextureFormat, TextureView, VertexState,
+    include_wgsl, BindGroupDescriptor, BufferUsages, Color, ColorTargetState, ColorWrites, Device,
+    FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState, PrimitiveTopology,
+    RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    StoreOp, TextureFormat, TextureView, VertexState,
 };
 
 use crate::{
@@ -13,9 +13,7 @@ use crate::{
             ShapeCollection, Sphere, AABB,
         },
         wgpu::{
-            utils::{
-                CommandQueue, {TypedBufferDeviceExt, TypedBufferInitDescriptor},
-            },
+            utils::{BufferExt, CommandQueue, TypedBufferDeviceExt, TypedBufferInitDescriptor},
             Pipeline,
         },
     },
@@ -72,7 +70,7 @@ impl RaytracerPipeline {
                 })],
             }),
             depth_stencil: None,
-            multiview: None,
+            multiview_mask: None,
             layout: None,
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleStrip,
@@ -182,22 +180,10 @@ impl Pipeline<RaytracerScene> for Raytracer {
         let bind_group = device.create_bind_group(&BindGroupDescriptor {
             label: None,
             entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: args_buffer.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: spheres_buffer.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: rects_buffer.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 3,
-                    resource: point_lights_buffer.as_entire_binding(),
-                },
+                args_buffer.as_entire_bind_group_entry(0),
+                spheres_buffer.as_entire_bind_group_entry(1),
+                rects_buffer.as_entire_bind_group_entry(2),
+                point_lights_buffer.as_entire_bind_group_entry(3),
             ],
             layout: &layout,
         });
@@ -209,6 +195,7 @@ impl Pipeline<RaytracerScene> for Raytracer {
                 label: None,
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view: target_texture,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
                         load: LoadOp::Clear(Color::BLACK),
@@ -218,6 +205,7 @@ impl Pipeline<RaytracerScene> for Raytracer {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
 
             render_pass.set_pipeline(pipeline);

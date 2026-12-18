@@ -38,6 +38,8 @@ where
     target: T,
     egui_renderer: EGUIRenderer,
     levels: Vec<f32>,
+    /// The duration of the audio visualized so far
+    time: Duration,
 }
 
 impl<S, SC, P, T> WGPUVisualizer<S, SC, P, T>
@@ -50,6 +52,8 @@ where
     fn simulate(&mut self, samples: Samples) {
         let delta_time =
             Duration::from_secs_f64(samples.samples.len() as f64 / samples.sample_rate);
+
+        self.time += delta_time;
 
         self.levels = self.spectrum.tick_par(samples).collect();
 
@@ -79,7 +83,7 @@ where
 
         let renderer_scene =
             self.scene_converter
-                .convert(simulator_scene, width as f32, height as f32);
+                .convert(simulator_scene, width as f32, height as f32, self.time);
 
         let output_texture = self
             .target
@@ -182,7 +186,7 @@ where
             module_manager.extract_optional::<SurfaceTarget>(),
         ) {
             (Some(renderer), Some(surface_target)) => (renderer, surface_target),
-            _ => pollster::block_on(WGPURenderer::onscreen(window.clone(), None)).unwrap(),
+            _ => pollster::block_on(WGPURenderer::onscreen(window.clone())).unwrap(),
         };
 
         let egui_renderer = module_manager.extract_or_default::<EGUIRenderer>();
@@ -197,6 +201,7 @@ where
             target,
             egui_renderer,
             levels: vec![],
+            time: Duration::ZERO,
         }
     }
 
@@ -211,7 +216,7 @@ where
         let pipeline = module_manager.extract::<P>();
 
         let renderer = module_manager
-            .extract_or_else(|| pollster::block_on(WGPURenderer::offscreen(None)).unwrap());
+            .extract_or_else(|| pollster::block_on(WGPURenderer::offscreen()).unwrap());
 
         let target = module_manager
             .extract_optional::<OffscreenTarget>()
@@ -230,6 +235,7 @@ where
             target,
             egui_renderer,
             levels: vec![],
+            time: Duration::ZERO,
         }
     }
 }

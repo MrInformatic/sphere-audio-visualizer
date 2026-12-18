@@ -1,7 +1,7 @@
 use std::{ops::Add, sync::Arc};
 
 use egui::{Button, ComboBox, Context, FullOutput, Grid, ProgressBar, RawInput, Ui, ViewportId};
-use egui_wgpu_backend::ScreenDescriptor;
+use egui_wgpu::ScreenDescriptor;
 use egui_winit::State;
 use winit::{
     application::ApplicationHandler,
@@ -210,9 +210,8 @@ impl Application {
         let size = window.inner_size();
 
         let scene_descriptor = ScreenDescriptor {
-            physical_width: size.width,
-            physical_height: size.height,
-            scale_factor: pixels_per_point,
+            size_in_pixels: [size.width, size.height],
+            pixels_per_point,
         };
 
         let egui_scene = EGUIScene::new(&self.context, textures_delta, shapes, scene_descriptor);
@@ -224,7 +223,7 @@ impl Application {
     }
 
     fn show(&mut self, new_input: RawInput, window: &Arc<Window>) -> FullOutput {
-        self.context.run(new_input, |ctx| {
+        self.context.run_pass(new_input, |ctx| {
             egui::Window::new("Settings").show(ctx, |ui| {
                 ui.heading("Audio:");
 
@@ -431,5 +430,11 @@ impl ApplicationHandler for Application {
         if let Some(window) = &self.window {
             window.request_redraw();
         }
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // The clipboard of the egui state talks to the display connection, which is closed
+        // together with the event loop: dropped afterwards it crashes the application.
+        self.state = None;
     }
 }

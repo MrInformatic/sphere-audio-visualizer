@@ -1,11 +1,12 @@
 //! Contains the WGPU Implementation for the rendering
 
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 use thiserror::Error;
 use wgpu::{
-    Backends, CreateSurfaceError, Device, DeviceDescriptor, Instance, InstanceDescriptor,
-    PowerPreference, Queue, RequestAdapterOptions, RequestDeviceError, TextureFormat, TextureView,
+    CreateSurfaceError, Device, DeviceDescriptor, Instance, InstanceDescriptor, PowerPreference,
+    Queue, RequestAdapterError, RequestAdapterOptions, RequestDeviceError, TextureFormat,
+    TextureView,
 };
 use winit::window::Window;
 
@@ -25,7 +26,7 @@ pub enum WGPURendererInitError {
     SurfaceCreationFailed(#[from] CreateSurfaceError),
     /// There was no compatible adapter found
     #[error("no adapter found!")]
-    NoAdapterFound,
+    NoAdapterFound(#[from] RequestAdapterError),
     /// The device request failed
     #[error("device request failed!")]
     DeviceRequestFailed(#[from] RequestDeviceError),
@@ -40,14 +41,14 @@ pub struct WGPURenderer {
 impl WGPURenderer {
     /// Creates a new instance which is onscreen or offscreen depending on if
     /// the window is Some or not.
-    /// Optionally a trace path can be specified for debugging purposes.
     pub async fn new(
         window: Option<Arc<Window>>,
-        trace_path: Option<&Path>,
     ) -> Result<(Self, Option<SurfaceTarget>), WGPURendererInitError> {
-        let instance = Instance::new(InstanceDescriptor {
-            backends: Backends::all(),
-            ..Default::default()
+        let instance = Instance::new(match &window {
+            Some(window) => {
+                InstanceDescriptor::new_with_display_handle_from_env(Box::new(window.clone()))
+            }
+            None => InstanceDescriptor::new_without_display_handle_from_env(),
         });
 
         let surface = window
@@ -61,22 +62,16 @@ impl WGPURenderer {
                 ..Default::default()
             };
 
-            instance
-                .request_adapter(&request_adapter_options)
-                .await
-                .ok_or_else(|| WGPURendererInitError::NoAdapterFound)?
+            instance.request_adapter(&request_adapter_options).await?
         };
 
         let device_descriptor = DeviceDescriptor {
             label: Some("sphere-visualizer-device"),
-            required_features: adapter.features(),
             required_limits: adapter.limits(),
-            memory_hints: Default::default(),
+            ..Default::default()
         };
 
-        let (device, queue) = adapter
-            .request_device(&device_descriptor, trace_path)
-            .await?;
+        let (device, queue) = adapter.request_device(&device_descriptor).await?;
 
         let target = surface.map(|surface| SurfaceTarget::new(surface, &adapter));
 
@@ -84,20 +79,17 @@ impl WGPURenderer {
     }
 
     /// Creates a instance for onscreen rendering.
-    /// Optionally a trace path can be specified for debugging purposes.
     pub async fn onscreen(
         window: Arc<Window>,
-        trace_path: Option<&Path>,
     ) -> Result<(Self, SurfaceTarget), WGPURendererInitError> {
-        let (this, surface) = Self::new(Some(window), trace_path).await?;
+        let (this, surface) = Self::new(Some(window)).await?;
 
         Ok((this, surface.unwrap()))
     }
 
     /// Creates a instance for offscreen rendering
-    /// Optionally a trace path can be specified for debugging purposes.
-    pub async fn offscreen(trace_path: Option<&Path>) -> Result<Self, WGPURendererInitError> {
-        Ok(Self::new(None, trace_path).await?.0)
+    pub async fn offscreen() -> Result<Self, WGPURendererInitError> {
+        Ok(Self::new(None).await?.0)
     }
 
     /// Returns the WGPU [`Device`].

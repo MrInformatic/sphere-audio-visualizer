@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
-    Device, FromSample, Sample, SampleFormat, SampleRate, SizedSample, Stream, StreamConfig,
+    Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
     SupportedStreamConfig,
 };
 use egui::{ComboBox, Grid, Ui};
@@ -28,12 +28,12 @@ impl SystemSampleSource {
             .map(Iterator::collect)
             .unwrap_or_default();
 
-        let default_name = host
+        let default_id = host
             .default_input_device()
-            .and_then(|device| device.name().ok());
+            .and_then(|device| device.id().ok());
         let device_id = devices
             .iter()
-            .position(|device| device.name().ok() == default_name)
+            .position(|device| device.id().ok() == default_id)
             .or((!devices.is_empty()).then_some(0));
 
         let sample_rate_id = settings.default_sample_rate;
@@ -66,7 +66,10 @@ impl SystemSampleSource {
     }
 
     fn device_name(&self, id: usize) -> String {
-        self.devices[id].name().unwrap_or_default()
+        self.devices[id]
+            .description()
+            .map(|description| description.name().to_owned())
+            .unwrap_or_default()
     }
 }
 
@@ -156,10 +159,10 @@ impl StaticSystemSampleSource {
 
         let stream_config = config.config();
         let stream = match config.sample_format() {
-            SampleFormat::F32 => capture::<f32>(device, &stream_config, &sample_buffer),
-            SampleFormat::I16 => capture::<i16>(device, &stream_config, &sample_buffer),
-            SampleFormat::I32 => capture::<i32>(device, &stream_config, &sample_buffer),
-            SampleFormat::U16 => capture::<u16>(device, &stream_config, &sample_buffer),
+            SampleFormat::F32 => capture::<f32>(device, stream_config, &sample_buffer),
+            SampleFormat::I16 => capture::<i16>(device, stream_config, &sample_buffer),
+            SampleFormat::I32 => capture::<i32>(device, stream_config, &sample_buffer),
+            SampleFormat::U16 => capture::<u16>(device, stream_config, &sample_buffer),
             format => return Err(format!("unsupported sample format {format}")),
         }
         .map_err(|error| error.to_string())?;
@@ -167,7 +170,7 @@ impl StaticSystemSampleSource {
 
         Ok(Self {
             _stream: stream,
-            sample_rate: stream_config.sample_rate.0 as f64,
+            sample_rate: stream_config.sample_rate as f64,
             sample_buffer,
             samples: Vec::new(),
             amplification: 256.0,
@@ -177,11 +180,10 @@ impl StaticSystemSampleSource {
 
 /// Prefers a configuration at `sample_rate`, f32 over other sample formats.
 fn input_config(device: &Device, sample_rate: u64) -> Result<SupportedStreamConfig, String> {
-    let sample_rate = SampleRate(sample_rate as u32);
     let mut configs: Vec<_> = device
         .supported_input_configs()
         .map_err(|error| error.to_string())?
-        .filter_map(|config| config.try_with_sample_rate(sample_rate))
+        .filter_map(|config| config.try_with_sample_rate(sample_rate as u32))
         .collect();
     configs.sort_by_key(|config| config.sample_format() != SampleFormat::F32);
     match configs.into_iter().next() {
@@ -195,9 +197,9 @@ fn input_config(device: &Device, sample_rate: u64) -> Result<SupportedStreamConf
 /// Opens an input stream pushing the captured audio, mixed down to mono, into `sample_buffer`.
 fn capture<T>(
     device: &Device,
-    config: &StreamConfig,
+    config: StreamConfig,
     sample_buffer: &Arc<Mutex<Vec<f32>>>,
-) -> Result<Stream, cpal::BuildStreamError>
+) -> Result<Stream, cpal::Error>
 where
     T: SizedSample,
     f32: FromSample<T>,
