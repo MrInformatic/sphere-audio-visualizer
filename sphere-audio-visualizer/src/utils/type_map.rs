@@ -1,10 +1,11 @@
 use std::{
-    any::Any,
+    any::{Any, TypeId},
     collections::{hash_map::Entry, HashMap},
     marker::PhantomData,
 };
 
-use egui::util::id_type_map::TypeId;
+/// Every value is stored under the [`TypeId`] of its type.
+const KEYED_BY_TYPE: &str = "TypeMap value does not match its TypeId";
 
 /// Implementation of a type map base on a [`HashMap`]
 ///
@@ -27,37 +28,38 @@ use egui::util::id_type_map::TypeId;
 /// assert_eq!(type_map.get::<u64>().cloned(), Some(64));
 /// assert_eq!(type_map.get::<u128>().cloned(), Some(128));
 /// ```
+#[derive(Default)]
 pub struct TypeMap(HashMap<TypeId, Box<dyn Any + Send + Sync>>);
 
 impl TypeMap {
     /// Creates a new instance
     pub fn new() -> Self {
-        Self(HashMap::new())
+        Self::default()
     }
 
     /// Inserts a value
     pub fn insert<T: Send + Sync + 'static>(&mut self, value: T) -> Option<T> {
         self.0
             .insert(TypeId::of::<T>(), Box::new(value))
-            .map(|value| unsafe { Box::<T>::into_inner(value.downcast_unchecked::<T>()) })
+            .map(|value| *value.downcast().expect(KEYED_BY_TYPE))
     }
 
     /// Retrieves a value
     pub fn get<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.0
             .get(&TypeId::of::<T>())
-            .map(|value| unsafe { value.downcast_ref_unchecked() })
+            .map(|value| value.downcast_ref().expect(KEYED_BY_TYPE))
     }
 
     /// Retrieves a value
     pub fn get_mut<T: Send + Sync + 'static>(&mut self) -> Option<&mut T> {
         self.0
             .get_mut(&TypeId::of::<T>())
-            .map(|value| unsafe { value.downcast_mut_unchecked() })
+            .map(|value| value.downcast_mut().expect(KEYED_BY_TYPE))
     }
 
     /// Retrieves a entry
-    pub fn entry<T: Send + Sync + 'static>(&mut self) -> TypeMapEntry<T> {
+    pub fn entry<T: Send + Sync + 'static>(&mut self) -> TypeMapEntry<'_, T> {
         TypeMapEntry(self.0.entry(TypeId::of::<T>()), PhantomData)
     }
 
@@ -65,7 +67,7 @@ impl TypeMap {
     pub fn remove<T: Send + Sync + 'static>(&mut self) -> Option<T> {
         self.0
             .remove(&TypeId::of::<T>())
-            .map(|value| unsafe { Box::<T>::into_inner(value.downcast_unchecked::<T>()) })
+            .map(|value| *value.downcast().expect(KEYED_BY_TYPE))
     }
 }
 
@@ -94,7 +96,10 @@ impl<'a, T: Send + Sync + 'static> TypeMapEntry<'a, T> {
     /// assert_eq!(*type_map.entry::<u32>().or_insert(32), 32);
     /// ```
     pub fn or_insert(self, value: T) -> &'a mut T {
-        unsafe { self.0.or_insert(Box::new(value)).downcast_mut_unchecked() }
+        self.0
+            .or_insert(Box::new(value))
+            .downcast_mut()
+            .expect(KEYED_BY_TYPE)
     }
 
     /// Gets the value or uses the passed fuction to generate a value to insert if it does not exist.
@@ -115,11 +120,10 @@ impl<'a, T: Send + Sync + 'static> TypeMapEntry<'a, T> {
     /// assert_eq!(*type_map.entry::<u32>().or_insert_with(|| 32), 32);
     /// ```
     pub fn or_insert_with(self, f: impl FnOnce() -> T) -> &'a mut T {
-        unsafe {
-            self.0
-                .or_insert_with(|| Box::new(f()))
-                .downcast_mut_unchecked()
-        }
+        self.0
+            .or_insert_with(|| Box::new(f()))
+            .downcast_mut()
+            .expect(KEYED_BY_TYPE)
     }
 
     /// Gets the value or inserts the default value if it does not exist.
@@ -167,7 +171,7 @@ impl<'a, T: Send + Sync + 'static> TypeMapEntry<'a, T> {
     pub fn and_modify(self, f: impl FnOnce(&mut T)) -> Self {
         Self(
             self.0
-                .and_modify(|value| f(unsafe { value.downcast_mut_unchecked() })),
+                .and_modify(|value| f(value.downcast_mut().expect(KEYED_BY_TYPE))),
             self.1,
         )
     }

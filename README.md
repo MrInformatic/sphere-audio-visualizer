@@ -1,6 +1,6 @@
 # Sphere Audio Visualizer
 
-The Sphere Audio Visualizer is a cross-platform audio visualizer based on GPU-accelerated visualizations. The shader used is implemented in both implemented in rust using [rust-gpu](https://github.com/EmbarkStudios/rust-gpu) and [WGSL](https://gpuweb.github.io/gpuweb/wgsl/). Thanks to [WGPU](https://wgpu.rs/) the software is compatible with Vulkan, D3D12, D3D11, Metal, WebGPU, WebGL and OpenGLES. Thanks to [GStreamer](https://gstreamer.freedesktop.org/) the software can export the results to a variety of encodings.
+The Sphere Audio Visualizer is a cross-platform audio visualizer based on GPU-accelerated visualizations. The shaders are implemented in [WGSL](https://gpuweb.github.io/gpuweb/wgsl/). Thanks to [WGPU](https://wgpu.rs/) the software is compatible with Vulkan, D3D12, D3D11, Metal, WebGPU, WebGL and OpenGLES. Thanks to [FFmpeg](https://ffmpeg.org/) the software can play a variety of audio files and export the results to a variety of encodings.
 
 ## Table of content
 
@@ -13,11 +13,16 @@ The Sphere Audio Visualizer is a cross-platform audio visualizer based on GPU-ac
 
 ### Prerequisites
 
-Please go to the following websites and follow the 
+Please go to the following website and follow the 
 instructions. It will be quick and painless (hopefully).
 
 - <https://rustup.rs/>
-- <https://gstreamer.freedesktop.org/download/> 
+
+FFmpeg does not need to be installed. The build fetches a static `ffmpeg` executable from the
+builds listed on <https://ffmpeg.org/download.html> ([BtbN](https://github.com/BtbN/FFmpeg-Builds)
+for Linux and Windows, [evermeet.cx](https://evermeet.cx/ffmpeg/) for macOS) into `target/ffmpeg`.
+`curl` has to be available. On Linux the ALSA development files are needed as well
+(e.g. `libasound2-dev` on Debian/Ubuntu, `alsa-lib` on Arch).
 
 ### Build
 
@@ -26,8 +31,21 @@ repository, you can go ahead and open a terminal in the project
 folder and run: 
 
 ```
-cargo run --bin sphere-audio-visualizer-desktop --release
+cargo xtask run --bin sphere-audio-visualizer-desktop --release
 ```
+
+`cargo xtask <cargo command>` fetches FFmpeg on first use and then runs the cargo command
+with the project-local FFmpeg, e.g. `cargo xtask build` or `cargo xtask test`. The FFmpeg
+version is pinned in [xtask/src/main.rs](xtask/src/main.rs).
+
+To create a self-contained directory with the executable and the `ffmpeg` executable it runs, run:
+
+```
+cargo xtask package --name my_package
+```
+
+The result is placed in `dist/my_package`. Note that the bundled `ffmpeg` is a GPLv3 build
+(it contains x264 and x265), its license text is copied to `dist/my_package/licenses/ffmpeg`.
 
 If you have a problem running the appropriate Command on the operating system 
 of your choice fears not opening an issue. 
@@ -46,9 +64,9 @@ This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md
 
 - WGPU <https://wgpu.rs/>
 - WInit <https://github.com/rust-windowing/winit>
-- rust-gpu <https://github.com/EmbarkStudios/rust-gpu>
 - WGSL <https://gpuweb.github.io/gpuweb/wgsl/>
 - EGUI <https://github.com/emilk/egui>
 - Rapier <https://www.rapier.rs/>
 - Rayon <https://github.com/rayon-rs/rayon>
-- GStreamer <https://gstreamer.freedesktop.org/>
+- FFmpeg <https://ffmpeg.org/>
+- cpal <https://github.com/RustAudio/cpal>

@@ -21,7 +21,7 @@ pub fn simulation_2d_benchmark(c: &mut Criterion) {
     c.bench_function("simulation_2d", |b| {
         b.iter(|| {
             for levels in &levels {
-                simulation.step(Duration::from_secs_f64(1.0 / 60.0), &levels);
+                simulation.step(Duration::from_secs_f64(1.0 / 60.0), levels);
                 let _ = simulation.scene();
             }
         })
@@ -42,7 +42,7 @@ pub fn simulation_3d_benchmark(c: &mut Criterion) {
     c.bench_function("simulation_3d", |b| {
         b.iter(|| {
             for levels in &levels {
-                simulation.step(Duration::from_secs_f64(1.0 / 60.0), &levels);
+                simulation.step(Duration::from_secs_f64(1.0 / 60.0), levels);
                 let _ = simulation.scene();
             }
         })

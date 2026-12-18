@@ -1,12 +1,13 @@
-use std::ops::Add;
+use std::{ops::Add, sync::Arc};
 
-use egui::{Button, ComboBox, Context, FullOutput, Grid, ProgressBar, RawInput, Ui};
+use egui::{Button, ComboBox, Context, FullOutput, Grid, ProgressBar, RawInput, Ui, ViewportId};
 use egui_wgpu_backend::ScreenDescriptor;
 use egui_winit::State;
 use winit::{
-    event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoop},
-    window::{Window, WindowBuilder},
+    application::ApplicationHandler,
+    event::WindowEvent,
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    window::{Window, WindowAttributes, WindowId},
 };
 
 use super::{drawer::UiDrawer, ExportProcess, Exporter, OnlineSampleSource, Samples};
@@ -17,7 +18,7 @@ use crate::{
 
 struct VisualizerConfiguration {
     name: String,
-    change_visualizer: fn(&mut DynamicVisualizer, &Window),
+    change_visualizer: fn(&mut DynamicVisualizer, &Arc<Window>),
     settings_drawer: fn(&mut DynamicVisualizer, &mut Ui),
 }
 
@@ -58,7 +59,7 @@ impl SampleSourceConfiguration {
 }
 
 impl OnlineSampleSource for SampleSourceConfiguration {
-    fn samples(&mut self) -> Samples {
+    fn samples(&mut self) -> Samples<'_> {
         self.online_sample_source.samples()
     }
 
@@ -80,10 +81,11 @@ impl OnlineSampleSource for SampleSourceConfiguration {
 /// contains the winit event loop and the coarse structure of the UI.
 pub struct Application {
     visualizer: DynamicVisualizer,
-    window: Window,
-    event_loop: Option<EventLoop<()>>,
+    window_attributes: WindowAttributes,
+    /// Created once the event loop is running, together with `state`
+    window: Option<Arc<Window>>,
     context: Context,
-    state: State,
+    state: Option<State>,
     selected_visualizer_id: usize,
     visualizer_configurations: Vec<VisualizerConfiguration>,
     selected_sample_source_id: usize,
@@ -93,20 +95,16 @@ pub struct Application {
 }
 
 impl Application {
-    /// Creates a new instance from a winit [`WindowBuilder`]
-    pub fn new(window_builder: WindowBuilder) -> Self {
-        let event_loop = EventLoop::new();
-        let window = window_builder.build(&event_loop).unwrap();
-        let state = State::new(8192, &window);
-
+    /// Creates a new instance, the window is opened with `window_attributes`
+    pub fn new(window_attributes: WindowAttributes) -> Self {
         let visualizer = DynamicVisualizer::new();
 
         Self {
             visualizer,
-            window,
-            event_loop: Some(event_loop),
+            window_attributes,
+            window: None,
             context: Context::default(),
-            state,
+            state: None,
             selected_visualizer_id: 0,
             visualizer_configurations: Vec::new(),
             selected_sample_source_id: 0,
@@ -123,10 +121,6 @@ impl Application {
         F::OnlineVisualizer: UiDrawer,
         S: ToString,
     {
-        if self.visualizer_configurations.is_empty() {
-            self.visualizer.change_visualizer::<F>(&self.window);
-        }
-
         self.visualizer_configurations
             .push(VisualizerConfiguration {
                 name: name.to_string(),
@@ -181,56 +175,44 @@ impl Application {
 
     /// Starts the winit event loop. Also blocks until the application exists.
     pub fn run(mut self) {
-        if let Some(event_loop) = self.event_loop.take() {
-            event_loop.run(move |event, _, controll_flow| {
-                *controll_flow = ControlFlow::Poll;
-
-                match event {
-                    Event::RedrawRequested(_) => self.render(),
-                    Event::RedrawEventsCleared => self.window.request_redraw(),
-                    Event::WindowEvent { event, window_id } => {
-                        if self.window.id() == window_id {
-                            self.state.on_event(&self.context, &event);
-
-                            match event {
-                                WindowEvent::CloseRequested => {
-                                    *controll_flow = ControlFlow::Exit;
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    _ => {}
-                };
-            })
-        }
+        let event_loop = EventLoop::new().expect("Failed to create the event loop");
+        event_loop.set_control_flow(ControlFlow::Poll);
+        event_loop
+            .run_app(&mut self)
+            .expect("Failed to run the event loop");
     }
 
     fn render(&mut self) {
+        let Some(window) = self.window.clone() else {
+            return;
+        };
+
         for process in &mut self.export_progresses {
             process.update()
         }
 
-        self.export_progresses
-            .drain_filter(|process| process.finished());
+        self.export_progresses.retain(|process| !process.finished());
 
-        let new_input = self.state.take_egui_input(&self.window);
+        let new_input = self.state.as_mut().unwrap().take_egui_input(&window);
 
         let FullOutput {
             platform_output,
             textures_delta,
             shapes,
+            pixels_per_point,
             ..
-        } = self.show(new_input);
+        } = self.show(new_input, &window);
         self.state
-            .handle_platform_output(&self.window, &self.context, platform_output);
+            .as_mut()
+            .unwrap()
+            .handle_platform_output(&window, platform_output);
 
-        let size = self.window.inner_size();
+        let size = window.inner_size();
 
         let scene_descriptor = ScreenDescriptor {
             physical_width: size.width,
             physical_height: size.height,
-            scale_factor: self.state.pixels_per_point(),
+            scale_factor: pixels_per_point,
         };
 
         let egui_scene = EGUIScene::new(&self.context, textures_delta, shapes, scene_descriptor);
@@ -241,7 +223,7 @@ impl Application {
             .visualize(samples, size.width, size.height, egui_scene);
     }
 
-    fn show(&mut self, new_input: RawInput) -> FullOutput {
+    fn show(&mut self, new_input: RawInput, window: &Arc<Window>) -> FullOutput {
         self.context.run(new_input, |ctx| {
             egui::Window::new("Settings").show(ctx, |ui| {
                 ui.heading("Audio:");
@@ -254,7 +236,7 @@ impl Application {
                         let old_selected_sample_source_id = self.selected_sample_source_id;
                         let audio_source_name =
                             &self.sample_source_configurations[self.selected_sample_source_id].name;
-                        ComboBox::from_id_source("Audio Source Selector")
+                        ComboBox::from_id_salt("Audio Source Selector")
                             .selected_text(audio_source_name)
                             .width(168.0)
                             .show_ui(ui, |ui| {
@@ -291,7 +273,7 @@ impl Application {
                         ui.label("Visualizer:");
                         let visualizer_name =
                             &self.visualizer_configurations[self.selected_visualizer_id].name;
-                        ComboBox::from_id_source("Visualizer Selector")
+                        ComboBox::from_id_salt("Visualizer Selector")
                             .selected_text(visualizer_name)
                             .width(116.0)
                             .show_ui(ui, |ui| {
@@ -308,7 +290,7 @@ impl Application {
                                     {
                                         (visualizer_configuration.change_visualizer)(
                                             &mut self.visualizer,
-                                            &self.window,
+                                            window,
                                         );
                                     }
                                 }
@@ -358,8 +340,8 @@ impl Application {
                             });
                     }
 
-                    if !self.export_progresses.is_empty() {
-                        if ui
+                    if !self.export_progresses.is_empty()
+                        && ui
                             .add_sized(
                                 [256.0, 20.0],
                                 Button::new(format!(
@@ -368,9 +350,8 @@ impl Application {
                                 )),
                             )
                             .clicked()
-                        {
-                            self.show_individual_progress = !self.show_individual_progress;
-                        }
+                    {
+                        self.show_individual_progress = !self.show_individual_progress;
                     }
                 }
             });
@@ -391,7 +372,7 @@ impl Application {
                             ui.label("");
                             ui.end_row();
 
-                            self.export_progresses.drain_filter(|process| {
+                            self.export_progresses.retain_mut(|process| {
                                 ui.label(process.name());
                                 if let Some(progress) = process.progress() {
                                     ui.add(ProgressBar::new(progress as f32).show_percentage());
@@ -400,10 +381,55 @@ impl Application {
                                 }
                                 let cancel = ui.button("x").clicked();
                                 ui.end_row();
-                                cancel
+                                !cancel
                             });
                         })
                 });
         })
+    }
+}
+
+impl ApplicationHandler for Application {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+
+        let window = Arc::new(
+            event_loop
+                .create_window(self.window_attributes.clone())
+                .expect("Failed to create the window"),
+        );
+        self.state = Some(State::new(
+            self.context.clone(),
+            ViewportId::ROOT,
+            &window,
+            Some(window.scale_factor() as f32),
+            None,
+            Some(8192),
+        ));
+        (self.visualizer_configurations[self.selected_visualizer_id].change_visualizer)(
+            &mut self.visualizer,
+            &window,
+        );
+        self.window = Some(window);
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if let (Some(window), Some(state)) = (&self.window, &mut self.state) {
+            let _ = state.on_window_event(window, &event);
+        }
+
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::RedrawRequested => self.render(),
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
     }
 }

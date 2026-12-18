@@ -6,86 +6,86 @@ fn shlick(direction: vec3<f32>, normal: vec3<f32>, n1: f32, n2: f32) -> f32 {
 }
 
 struct AABB {
-    min: vec3<f32>;
-    max: vec3<f32>;
+    min: vec3<f32>,
+    max: vec3<f32>,
 };
 
 struct SceneArgs {
-    rects_bounding_box: AABB;
-    spheres_bounding_box: AABB;
+    rects_bounding_box: AABB,
+    spheres_bounding_box: AABB,
 };
 
 struct Camera {
-    transform: mat4x4<f32>;
-    screen_size: vec2<f32>;
-    tan_fov: f32;
-    t_min: f32;
-    t_max: f32;
+    transform: mat4x4<f32>,
+    screen_size: vec2<f32>,
+    tan_fov: f32,
+    t_min: f32,
+    t_max: f32,
 };
 
 struct Background {
-    color: vec3<f32>;
+    color: vec3<f32>,
 };
 
 struct RaytracerArgs {
-    camera: Camera;
-    background: Background;
-    bounces: u32;
+    camera: Camera,
+    background: Background,
+    bounces: u32,
 };
 
 struct Args {
-    raytracer_args: RaytracerArgs;
-    scene_args: SceneArgs;
+    raytracer_args: RaytracerArgs,
+    scene_args: SceneArgs,
 };
 
-[[group(0), binding(0)]]
+@group(0) @binding(0)
 var<storage, read> args: Args;
 
 struct Sphere {
-    position: vec3<f32>;
-    _pad0: f32;
-    color: vec3<f32>;
-    _pad1: f32;
-    radius: f32;
-    n: f32;
+    position: vec3<f32>,
+    _pad0: f32,
+    color: vec3<f32>,
+    _pad1: f32,
+    radius: f32,
+    n: f32,
 };
 
 struct Spheres {
-    spheres: array<Sphere>;
+    spheres: array<Sphere>,
 };
 
-[[group(0), binding(1)]]
+@group(0) @binding(1)
 var<storage, read> spheres: Spheres;
 
 struct Rect {
-    transform: mat4x4<f32>;
-    color: vec3<f32>;
+    transform: mat4x4<f32>,
+    color: vec3<f32>,
 };
 
 struct Rects {
-    rects: array<Rect>;
+    rects: array<Rect>,
 };
 
-[[group(0), binding(2)]]
+@group(0) @binding(2)
 var<storage, read> rects: Rects;
 
 struct PointLight {
-    position: vec3<f32>;
-    color: vec3<f32>;
+    position: vec3<f32>,
+    color: vec3<f32>,
 };
 
 struct PointLights {
-    point_lights: array<PointLight>;
+    point_lights: array<PointLight>,
 };
 
-[[group(0), binding(3)]]
+@group(0) @binding(3)
 var<storage, read> point_lights: PointLights;
 
 struct Ray {
-    origin: vec3<f32>;
-    t_min: f32;
-    direction: vec3<f32>;
-    t_max: f32;
+    origin: vec3<f32>,
+    t_min: f32,
+    direction: vec3<f32>,
+    t_max: f32,
 };
 
 fn valid_t(ray: Ray, t: f32) -> bool {
@@ -108,9 +108,9 @@ fn transform_ray(ray: Ray, transform: mat4x4<f32>) -> Ray {
 }
 
 struct SphereIntersection {
-    a: f32;
-    b: f32;
-    discriminant: f32;
+    a: f32,
+    b: f32,
+    discriminant: f32,
 };
 
 fn sphere_intersect(ray: Ray, sphere: Sphere, intersection: ptr<function, f32>) -> bool {
@@ -135,8 +135,8 @@ fn sphere_intersect(ray: Ray, sphere: Sphere, intersection: ptr<function, f32>) 
 }
 
 struct SpheresIntersection {
-    nearest_intersection_result: f32;
-    nearest_intersected_sphere: u32;
+    nearest_intersection_result: f32,
+    nearest_intersected_sphere: u32,
 };
 
 fn intersect_spheres(ray: Ray, spheres_intersection: ptr<function, SpheresIntersection>) -> bool {
@@ -163,10 +163,10 @@ fn intersect_spheres(ray: Ray, spheres_intersection: ptr<function, SpheresInters
 }
 
 struct ShadingResult {
-    reflection_ray: Ray;
-    reflective_color: vec3<f32>;
-    emissive_color: vec3<f32>;
-    reflection: bool;
+    reflection_ray: Ray,
+    reflective_color: vec3<f32>,
+    emissive_color: vec3<f32>,
+    reflection: bool,
 };
 
 fn shadow(ray: Ray) -> bool {
@@ -250,8 +250,8 @@ fn shade_sphere(sphere: Sphere, ray: Ray, t: f32) -> ShadingResult {
     return shading_result;
 }
 
-fn rect_intersect(ray: Ray, rect: Rect, intersection: ptr<function, f32>) -> bool {
-    let ray = transform_ray(ray, rect.transform);
+fn rect_intersect(world_ray: Ray, rect: Rect, intersection: ptr<function, f32>) -> bool {
+    let ray = transform_ray(world_ray, rect.transform);
     
     let dot = ray.direction.y * 1.0;
 
@@ -266,8 +266,8 @@ fn rect_intersect(ray: Ray, rect: Rect, intersection: ptr<function, f32>) -> boo
 }
 
 struct RectsIntersection {
-    nearest_intersection_result: f32;
-    nearest_intersected_rect: u32;
+    nearest_intersection_result: f32,
+    nearest_intersected_rect: u32,
 };
 
 fn intersect_rects(ray: Ray, rects_intersection: ptr<function, RectsIntersection>) -> bool {
@@ -302,10 +302,10 @@ fn rect_shade(rect: Rect) -> ShadingResult {
     return shading_result;
 }
 
-let RAY_BOUNCES: u32 = 5u;
+const RAY_BOUNCES: u32 = 5u;
 
-fn radiance(ray: Ray) -> vec3<f32> {
-    var ray = ray;
+fn radiance(primary_ray: Ray) -> vec3<f32> {
+    var ray = primary_ray;
     var reflective_color = vec3<f32>(1.0);
     var radiance = vec3<f32>(0.0);
 
@@ -345,18 +345,18 @@ fn radiance(ray: Ray) -> vec3<f32> {
 }
 
 fn prime_ray(camera: Camera, sample: vec2<f32>) -> Ray {
-    var ray: Ray;
+    var camera_ray: Ray;
 
     let sensor = (sample / camera.screen_size * 2.0 - vec2<f32>(1.0))
             * camera.tan_fov
             * vec2<f32>(1.0, -(camera.screen_size.y / camera.screen_size.x));
 
-    ray.origin = vec3<f32>(0.0);
-    ray.direction = normalize(vec3<f32>(sensor, 1.0));
-    ray.t_min = camera.t_min;
-    ray.t_max = camera.t_max;
+    camera_ray.origin = vec3<f32>(0.0);
+    camera_ray.direction = normalize(vec3<f32>(sensor, 1.0));
+    camera_ray.t_min = camera.t_min;
+    camera_ray.t_max = camera.t_max;
 
-    var ray = transform_ray(ray, camera.transform);
+    var ray = transform_ray(camera_ray, camera.transform);
 
     ray.direction = normalize(ray.direction);
 
@@ -369,8 +369,8 @@ fn tonemapFilmic(x: vec3<f32>) -> vec3<f32> {
     return pow(result, vec3<f32>(2.2));
 }
 
-[[stage(vertex)]]
-fn vertex([[builtin(vertex_index)]] vertex_index: u32) -> [[builtin(position)]] vec4<f32> {
+@vertex
+fn vertex(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
     let x = f32(vertex_index & 1u) * 2.0 - 1.0;
     let y = f32(vertex_index & 2u) - 1.0;
 
@@ -379,8 +379,8 @@ fn vertex([[builtin(vertex_index)]] vertex_index: u32) -> [[builtin(position)]] 
     return position;
 }
 
-[[stage(fragment)]]
-fn fragment([[builtin(position)]] position: vec4<f32>) -> [[location(0)]] vec4<f32> {
+@fragment
+fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let prime_ray = prime_ray(args.raytracer_args.camera, position.xy);
 
     return vec4<f32>(tonemapFilmic(radiance(prime_ray)), 1.0);

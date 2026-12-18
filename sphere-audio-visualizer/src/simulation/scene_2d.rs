@@ -5,9 +5,9 @@ use std::time::Duration;
 use nalgebra_glm::{vec2, Vec2};
 use rand::{thread_rng, Rng};
 use rapier2d::prelude::{
-    Ball, BroadPhase, CCDSolver, ColliderBuilder, ColliderHandle, ColliderSet, EventHandler,
-    IntegrationParameters, IslandManager, JointSet, NarrowPhase, PhysicsHooks, PhysicsPipeline,
-    RigidBodyBuilder, RigidBodyHandle, RigidBodySet,
+    Ball, CCDSolver, ColliderBuilder, ColliderHandle, ColliderSet, DefaultBroadPhase, EventHandler,
+    ImpulseJointSet, IntegrationParameters, IslandManager, MultibodyJointSet, NarrowPhase,
+    PhysicsHooks, PhysicsPipeline, RigidBodyBuilder, RigidBodyHandle, RigidBodySet,
 };
 
 use crate::module::Module;
@@ -32,11 +32,12 @@ struct SphereData2D {
 pub struct Simulation2D {
     physics_pipeline: PhysicsPipeline,
     island_manager: IslandManager,
-    broad_phase: BroadPhase,
+    broad_phase: DefaultBroadPhase,
     narrow_phase: NarrowPhase,
     rigid_body_set: RigidBodySet,
     collider_set: ColliderSet,
-    joint_set: JointSet,
+    impulse_joint_set: ImpulseJointSet,
+    multibody_joint_set: MultibodyJointSet,
     ccd_solver: CCDSolver,
     spheres: Vec<SphereData2D>,
     min_radius: f32,
@@ -49,7 +50,7 @@ impl Simulation2D {
 
         let island_manager = IslandManager::new();
 
-        let broad_phase = BroadPhase::new();
+        let broad_phase = DefaultBroadPhase::new();
 
         let narrow_phase = NarrowPhase::new();
 
@@ -57,7 +58,9 @@ impl Simulation2D {
 
         let rigid_body_set = RigidBodySet::new();
 
-        let joint_set = JointSet::new();
+        let impulse_joint_set = ImpulseJointSet::new();
+
+        let multibody_joint_set = MultibodyJointSet::new();
 
         let ccd_solver = CCDSolver::new();
 
@@ -70,7 +73,8 @@ impl Simulation2D {
             narrow_phase,
             rigid_body_set,
             collider_set,
-            joint_set,
+            impulse_joint_set,
+            multibody_joint_set,
             ccd_solver,
             spheres,
             min_radius,
@@ -127,7 +131,7 @@ impl Simulator for Simulation2D {
                     }
 
                     if let Some(rigid_body) = self.rigid_body_set.get_mut(sphere.rigid_body) {
-                        let current_position = rigid_body.translation().clone();
+                        let current_position = *rigid_body.translation();
 
                         rigid_body.set_translation(
                             sphere.origin
@@ -140,7 +144,7 @@ impl Simulator for Simulation2D {
                 None => {
                     let origin = vec2((i as f32 - offset) * factor, rng.gen_range(-0.05..0.05));
 
-                    let rigid_body = RigidBodyBuilder::new_dynamic().translation(origin).build();
+                    let rigid_body = RigidBodyBuilder::dynamic().translation(origin).build();
 
                     let rigid_body = self.rigid_body_set.insert(rigid_body);
 
@@ -177,9 +181,11 @@ impl Simulator for Simulation2D {
             &mut self.narrow_phase,
             &mut self.rigid_body_set,
             &mut self.collider_set,
-            &mut self.joint_set,
+            &mut self.impulse_joint_set,
+            &mut self.multibody_joint_set,
             &mut self.ccd_solver,
-            &() as &dyn PhysicsHooks<RigidBodySet, ColliderSet>,
+            None,
+            &() as &dyn PhysicsHooks,
             &() as &dyn EventHandler,
         );
     }
@@ -195,7 +201,7 @@ impl Simulator for Simulation2D {
 
                 Some(Sphere2D {
                     radius: sphere.radius,
-                    position: rigid_body.translation().clone(),
+                    position: *rigid_body.translation(),
                 })
             })
             .collect()

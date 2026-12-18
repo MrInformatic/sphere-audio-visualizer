@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::{any::Any, sync::Arc};
 
 use winit::window::Window;
 
@@ -45,7 +45,7 @@ pub trait VisualizerFactory {
     /// Creates a new online visualizer instance.
     /// The `module_manager` is used to recycle modules and retrive stored
     /// settings.
-    fn new_online(window: &Window, module_manager: ModuleManager) -> Self::OnlineVisualizer;
+    fn new_online(window: &Arc<Window>, module_manager: ModuleManager) -> Self::OnlineVisualizer;
 
     /// Creates a new offline visualizer instance.
     /// The `module_manager` is used to recycle modules and retrive stored

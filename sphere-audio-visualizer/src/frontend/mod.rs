@@ -17,7 +17,7 @@ mod drawer;
 /// the application is running.
 pub trait OnlineSampleSource: Any {
     /// Returns a new batch of sampes for analysis.
-    fn samples(&mut self) -> Samples;
+    fn samples(&mut self) -> Samples<'_>;
 
     /// This function is invoked if the this sample source is selected by the
     /// user in the application.
