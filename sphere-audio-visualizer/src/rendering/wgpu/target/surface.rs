@@ -1,6 +1,7 @@
 use wgpu::{
-    Adapter, Device, PresentMode, Surface, SurfaceConfiguration, SurfaceTexture, TextureAspect,
-    TextureFormat, TextureUsages, TextureView, TextureViewDescriptor, TextureViewDimension,
+    Adapter, CurrentSurfaceTexture, Device, PresentMode, Surface, SurfaceConfiguration,
+    SurfaceTexture, TextureAspect, TextureFormat, TextureUsages, TextureView,
+    TextureViewDescriptor, TextureViewDimension,
 };
 
 use crate::rendering::wgpu::utils::CommandQueue;
@@ -31,6 +32,7 @@ impl SurfaceTarget {
             height: 0,
             present_mode,
             usage: TextureUsages::RENDER_ATTACHMENT,
+            color_space: Default::default(),
             alpha_mode: capabilities.alpha_modes[0],
             desired_maximum_frame_latency: 2,
             view_formats: vec![],
@@ -62,7 +64,11 @@ impl RenderTarget for SurfaceTarget {
             self.surface.configure(device, &self.surface_configuration);
         }
 
-        let texture = self.surface.get_current_texture().unwrap();
+        let texture = match self.surface.get_current_texture() {
+            CurrentSurfaceTexture::Success(texture)
+            | CurrentSurfaceTexture::Suboptimal(texture) => texture,
+            other => panic!("failed to acquire surface texture: {other:?}"),
+        };
         let texture_view = texture.texture.create_view(&TextureViewDescriptor {
             label: None,
             format: None,
@@ -72,6 +78,7 @@ impl RenderTarget for SurfaceTarget {
             mip_level_count: None,
             base_array_layer: 0,
             array_layer_count: None,
+            usage: None,
         });
 
         SurfaceTargetTexture {
@@ -97,6 +104,6 @@ impl RenderTargetTexture for SurfaceTargetTexture {
     fn present(self, _device: &Device, queue: &mut CommandQueue) -> Self::Output {
         queue.submit();
 
-        self.texture.present()
+        queue.queue().present(self.texture)
     }
 }

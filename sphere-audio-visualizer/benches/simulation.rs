@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use pprof::criterion::{Output, PProfProfiler};
-use rand::{prelude::StdRng, Rng, SeedableRng};
+use rand::{prelude::StdRng, RngExt, SeedableRng};
 use sphere_audio_visualizer::simulation::{Simulation2D, Simulation3D, Simulator};
 
 /// Benchmakrs the speed of the 2d physics simulation
@@ -16,7 +16,7 @@ pub fn simulation_2d_benchmark(c: &mut Criterion) {
 
     let mut rng = StdRng::from_seed([0; 32]);
 
-    let levels = vec![vec![rng.gen::<f32>(); SPHERE_COUNT]; COUNT];
+    let levels = vec![vec![rng.random::<f32>(); SPHERE_COUNT]; COUNT];
 
     c.bench_function("simulation_2d", |b| {
         b.iter(|| {
@@ -37,7 +37,7 @@ pub fn simulation_3d_benchmark(c: &mut Criterion) {
 
     let mut rng = StdRng::from_seed([0; 32]);
 
-    let levels = vec![vec![rng.gen::<f32>(); SPHERE_COUNT]; COUNT];
+    let levels = vec![vec![rng.random::<f32>(); SPHERE_COUNT]; COUNT];
 
     c.bench_function("simulation_3d", |b| {
         b.iter(|| {

@@ -13,15 +13,15 @@ glam.workspace = true
 rapier3d.workspace = true
 rapier2d.workspace = true
 rand.workspace = true
-nalgebra-glm.workspace = true
 wgpu.workspace = true
 thiserror.workspace = true
 pollster.workspace = true
 rayon.workspace = true
 egui.workspace = true
-egui_wgpu_backend.workspace = true
+egui-wgpu.workspace = true
 winit.workspace = true
 egui-winit.workspace = true
+ptr_meta.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true

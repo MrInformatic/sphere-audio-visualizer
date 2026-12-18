@@ -47,6 +47,23 @@ cargo xtask package --name my_package
 The result is placed in `dist/my_package`. Note that the bundled `ffmpeg` is a GPLv3 build
 (it contains x264 and x265), its license text is copied to `dist/my_package/licenses/ffmpeg`.
 
+A video can also be exported without opening a window, see
+`sphere-audio-visualizer-desktop export --help`.
+
+### End to end test
+
+`cargo xtask test` includes an end to end test ([sphere-audio-visualizer-desktop/tests/e2e.rs](sphere-audio-visualizer-desktop/tests/e2e.rs))
+that exports a video of a generated test tone and compares some of its frames with the reference
+images in `sphere-audio-visualizer-desktop/tests/e2e/`. The rendered frames, and a diff image for
+every mismatch, end up in `target/e2e/`. After an intended visual change, update the references with:
+
+```
+E2E_BLESS=1 cargo xtask test --release --package sphere-audio-visualizer-desktop --test e2e
+```
+
+`WGPU_BACKEND` selects the graphics backend, e.g. `WGPU_BACKEND=vulkan` together with Mesa's
+software driver lavapipe, as the CI does.
+
 If you have a problem running the appropriate Command on the operating system 
 of your choice fears not opening an issue. 
 I do not have all the operating systems at my disposal to test
