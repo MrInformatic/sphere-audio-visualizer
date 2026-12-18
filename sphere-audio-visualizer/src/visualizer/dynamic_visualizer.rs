@@ -1,4 +1,7 @@
-use std::ops::{Deref, DerefMut};
+use std::{
+    ops::{Deref, DerefMut},
+    sync::Arc,
+};
 
 use winit::window::Window;
 
@@ -16,21 +19,20 @@ use super::{OfflineVisualizer, OnlineVisualizer, Visualizer, VisualizerFactory};
 /// Also the settings of previous visualizers are store and passed to the
 /// creation of new visualizers.
 /// Modules are recycled from the previous visualizer.
+#[derive(Default)]
 pub struct DynamicVisualizer {
     settings_bin: TypeMap,
     online_visualizer: Option<Box<dyn OnlineVisualizer>>,
-    offline_visualizer_factory:
-        Option<fn(OutputFormat, &mut TypeMap) -> Box<dyn OfflineVisualizer>>,
+    offline_visualizer_factory: Option<OfflineVisualizerFactory>,
 }
+
+/// Creates an offline visualizer matching the current one, from the stored settings
+type OfflineVisualizerFactory = fn(OutputFormat, &mut TypeMap) -> Box<dyn OfflineVisualizer>;
 
 impl DynamicVisualizer {
     /// Creates a new Instance
     pub fn new() -> Self {
-        Self {
-            settings_bin: TypeMap::new(),
-            online_visualizer: None,
-            offline_visualizer_factory: None,
-        }
+        Self::default()
     }
 
     /// Get the settings of the previous and current visualizers
@@ -77,7 +79,7 @@ impl DynamicVisualizer {
     /// Changes the internal Visualizer. Modules from the previous visualizer
     /// are recycled. Also module settings from previous visualizers are
     /// reused.
-    pub fn change_visualizer<F: VisualizerFactory>(&mut self, window: &Window) {
+    pub fn change_visualizer<F: VisualizerFactory>(&mut self, window: &Arc<Window>) {
         let mut module_manager = ModuleManager::new(&mut self.settings_bin);
 
         if let Some(visualizer) = self.online_visualizer.take() {

@@ -13,22 +13,16 @@ jobs:
       matrix:
         include:
           - target: x86_64-pc-windows-msvc
-            gstreamer-arch: x86_64
             host: windows-latest
             archive: windows_x86_64
-            exe: sphere-audio-visualizer-desktop.exe 
             itch-channel: windows
           - target: x86_64-unknown-linux-gnu
-            gstreamer-arch: amd64
             host: ubuntu-latest
             archive: linux_x86_64
-            exe: sphere-audio-visualizer-desktop
             itch-channel: linux
           - target: x86_64-apple-darwin
-            gstreamer-arch: universal
             host: macos-latest
             archive: macos_x86_64
-            exe: sphere-audio-visualizer-desktop
             itch-channel: mac
 
     permissions:
@@ -36,51 +30,37 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      - name: Install GStreamer
-        uses: MrInformatic/install-gstreamer-action@v1.0.0
-        with:
-          arch: ${{ matrix.gstreamer-arch }}
-          version: "1.22.0"
-  
       - name: Cache
-        uses: actions/cache@v2
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ~/.rustup/toolchains/
             target
           key: ${{ matrix.target }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Install Target
         run: rustup target add ${{ matrix.target }}
 
-      - name: Build
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-          args: --release --verbose --target ${{ matrix.target }}
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        if: runner.os == 'Linux'
+
+      - name: Fetch FFmpeg
+        run: cargo xtask ffmpeg --target ${{ matrix.target }}
 
       - name: Test
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
-          args: --release --verbose --target ${{ matrix.target }}
+        run: cargo xtask test --release --verbose --target ${{ matrix.target }}
         if: runner.os != 'macOS'
-      
+
       - name: Package
-        run: | 
-          mkdir ${{ matrix.archive }}
-          cp target/${{ matrix.target }}/release/${{ matrix.exe }} ${{ matrix.archive }}/
-          cp README.md ${{ matrix.archive }}/
-          cp LICENSE.md ${{ matrix.archive }}/
-          cp settings.yaml ${{ matrix.archive }}/
+        run: cargo xtask package --target ${{ matrix.target }} --name ${{ matrix.archive }}
 
       - uses: vimtor/action-zip@v1
         with:
-          files: ${{ matrix.archive }}/
+          files: dist/${{ matrix.archive }}/
           dest: ${{ matrix.archive }}.zip
       
       - name: Release
@@ -99,5 +79,5 @@ jobs:
           CHANNEL: ${{ matrix.itch-channel }}
           ITCH_GAME: sphere-audio-visualizer
           ITCH_USER: mrinformatic
-          PACKAGE: ${{ matrix.archive }}
+          PACKAGE: dist/${{ matrix.archive }}
           VERSION: ${{ github.ref_name }}

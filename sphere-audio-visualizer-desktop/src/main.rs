@@ -6,9 +6,7 @@
 
 use std::{fs::File, io::BufReader, path::PathBuf, sync::Arc};
 
-use crate::gstreamer_visualizer::{
-    EncodingSettings, Resulution, SystemSampleSource, URISampleSource,
-};
+use crate::ffmpeg_visualizer::{EncodingSettings, Resulution, SystemSampleSource, URISampleSource};
 use serde::{Deserialize, Serialize};
 use sphere_audio_visualizer::{
     rendering::{
@@ -18,9 +16,9 @@ use sphere_audio_visualizer::{
     simulation::{Simulation2D, Simulation3D},
     Application, WGPUVisualizerFactory,
 };
-use winit::window::WindowBuilder;
+use winit::window::Window;
 
-pub mod gstreamer_visualizer;
+pub mod ffmpeg_visualizer;
 
 /// Stores the settings of the application
 #[derive(Serialize, Deserialize, Clone)]
@@ -68,16 +66,12 @@ fn load_settings() -> Option<Arc<Settings>> {
 }
 
 fn main() {
-    gstreamer::init().unwrap();
-
     let settings: Arc<Settings> = load_settings().expect("Failed to load settings");
 
     let system_sample_source = SystemSampleSource::new(settings.clone());
     let uri_sample_source = URISampleSource::new(settings);
 
-    let window_builder = WindowBuilder::new();
-
-    Application::new(window_builder)
+    Application::new(Window::default_attributes())
         .with_sample_source(uri_sample_source, "File")
         .with_online_only_sample_source(system_sample_source, "System")
         .with_visualizer_configuration::<WGPUVisualizerFactory<Simulation3D, RaytracerSceneConverter, Raytracer>, _>("Raytracer")

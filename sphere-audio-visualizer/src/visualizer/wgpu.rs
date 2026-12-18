@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, time::Duration};
+use std::{marker::PhantomData, sync::Arc, time::Duration};
 
 use winit::window::Window;
 
@@ -83,7 +83,7 @@ where
 
         let output_texture = self
             .target
-            .target_texture(width, height, &self.renderer.device());
+            .target_texture(width, height, self.renderer.device());
 
         let mut command_queue = CommandQueue::new(self.renderer.queue());
 
@@ -95,7 +95,7 @@ where
                 self.renderer.device(),
                 &mut command_queue,
                 self.target.target_format(),
-                &output_texture_view,
+                output_texture_view,
             );
 
             if let Some(egui_scene) = egui_scene {
@@ -104,7 +104,7 @@ where
                     self.renderer.device(),
                     &mut command_queue,
                     self.target.target_format(),
-                    &output_texture_view,
+                    output_texture_view,
                 );
             }
         }
@@ -167,7 +167,10 @@ where
     type OnlineVisualizer = WGPUVisualizer<S, SC, P, SurfaceTarget>;
     type OfflineVisualizer = WGPUVisualizer<S, SC, P, OffscreenTarget>;
 
-    fn new_online(window: &Window, mut module_manager: ModuleManager) -> Self::OnlineVisualizer {
+    fn new_online(
+        window: &Arc<Window>,
+        mut module_manager: ModuleManager,
+    ) -> Self::OnlineVisualizer {
         let spectrum = module_manager.extract::<Spectrum>();
         let simulation_resampler = module_manager.extract::<SimulationResampler>();
         let simulator = module_manager.extract::<S>();
@@ -179,7 +182,7 @@ where
             module_manager.extract_optional::<SurfaceTarget>(),
         ) {
             (Some(renderer), Some(surface_target)) => (renderer, surface_target),
-            _ => pollster::block_on(WGPURenderer::onscreen(window, None)).unwrap(),
+            _ => pollster::block_on(WGPURenderer::onscreen(window.clone(), None)).unwrap(),
         };
 
         let egui_renderer = module_manager.extract_or_default::<EGUIRenderer>();

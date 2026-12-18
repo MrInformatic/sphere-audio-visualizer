@@ -1,6 +1,6 @@
 use crate::utils::TypeMap;
 
-/// The [`Module`] trait is used by different visualizer pipelines as pipline
+/// The [`Module`] trait is used by different visualizer pipelines as pipeline
 /// element.
 /// A [`Module`] contains settings from which it could be reconstructed.
 pub trait Module: Default + Send + Sync {

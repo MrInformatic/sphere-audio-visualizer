@@ -1,4 +1,4 @@
-use sphere_audio_visualizer_core::glam::Vec3;
+use glam::Vec3;
 
 /// Implements a simple gradient with equal distant stops
 #[derive(Debug)]
@@ -20,9 +20,9 @@ impl Gradient {
         let fract = f32::fract(i);
         let floor = f32::floor(i);
 
-        let a = self.colors[(floor as usize).min(self.colors.len() - 1).max(0)];
-        let b = self.colors[(floor as usize + 1).min(self.colors.len() - 1).max(0)];
+        let a = self.colors[(floor as usize).min(self.colors.len() - 1)];
+        let b = self.colors[(floor as usize + 1).min(self.colors.len() - 1)];
 
-        return (a * (1.0 - fract)) + (b * fract);
+        (a * (1.0 - fract)) + (b * fract)
     }
 }

@@ -9,30 +9,25 @@ edition = "2021"
 web = ["wgpu/webgl"]
 
 [dependencies]
-sphere-audio-visualizer-core = { path = "../sphere-audio-visualizer-core" }
-rapier3d = "0.11.1"
-rapier2d = "0.11.1"
-rand = "0.8.5"
-nalgebra-glm = "0.15.0"
-wgpu = { version = "0.12.0", features = ["spirv"] }
-raw-window-handle = "0.4.2"
-thiserror = "1.0.30"
-pollster = "0.2.5"
-arrayvec = "0.7.2"
-rayon = "1.5.1"
-egui = "0.17.0"
-egui_wgpu_backend = "0.17.0"
-winit = "0.26.1"
-egui-winit = "0.17.0"
+glam.workspace = true
+rapier3d.workspace = true
+rapier2d.workspace = true
+rand.workspace = true
+nalgebra-glm.workspace = true
+wgpu.workspace = true
+thiserror.workspace = true
+pollster.workspace = true
+rayon.workspace = true
+egui.workspace = true
+egui_wgpu_backend.workspace = true
+winit.workspace = true
+egui-winit.workspace = true
 
 [dev-dependencies]
-criterion = "0.3.5"
+criterion.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
-pprof = { version = "0.6.2", features = ["criterion", "flamegraph"] }
-
-[build-dependencies]
-spirv-builder = { git = "https://github.com/EmbarkStudios/rust-gpu" }
+pprof.workspace = true
 
 [[bench]]
 name = "spectrum"

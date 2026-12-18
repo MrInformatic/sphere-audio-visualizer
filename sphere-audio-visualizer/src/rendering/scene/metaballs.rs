@@ -1,9 +1,6 @@
 use std::time::Instant;
 
-use sphere_audio_visualizer_core::{
-    glam::{vec2, vec3a, Vec2, Vec3A},
-    metaballs::Metaball,
-};
+use glam::{vec2, vec3a, Vec2, Vec3A};
 
 use crate::{module::Module, simulation::Sphere2D};
 
@@ -15,20 +12,37 @@ fn hue_to_rgb(hue: f32) -> Vec3A {
     let scaled_hue = hue / THIRD_PI;
     let interpolation = scaled_hue.fract();
 
-    if scaled_hue >= 0.0 && scaled_hue < 1.0 {
+    if (0.0..1.0).contains(&scaled_hue) {
         vec3a(1.0, interpolation, 0.0)
-    } else if scaled_hue >= 1.0 && scaled_hue < 2.0 {
+    } else if (1.0..2.0).contains(&scaled_hue) {
         vec3a(1.0 - interpolation, 1.0, 0.0)
-    } else if scaled_hue >= 2.0 && scaled_hue < 3.0 {
+    } else if (2.0..3.0).contains(&scaled_hue) {
         vec3a(0.0, 1.0, interpolation)
-    } else if scaled_hue >= 3.0 && scaled_hue < 4.0 {
+    } else if (3.0..4.0).contains(&scaled_hue) {
         vec3a(0.0, 1.0 - interpolation, 1.0)
-    } else if scaled_hue >= 4.0 && scaled_hue < 5.0 {
+    } else if (4.0..5.0).contains(&scaled_hue) {
         vec3a(interpolation, 0.0, 1.0)
-    } else if scaled_hue >= 5.0 && scaled_hue < 6.0 {
+    } else if (5.0..6.0).contains(&scaled_hue) {
         vec3a(1.0, 0.0, 1.0 - interpolation)
     } else {
         vec3a(1.0, 0.0, 0.0)
+    }
+}
+
+/// Stores the properties of a Metaball, laid out like `Sphere` in metaballs.wgsl
+#[repr(C, align(16))]
+#[allow(dead_code, reason = "the fields are read by the shader")]
+pub struct Metaball {
+    position: Vec2,
+    radius: f32,
+}
+
+impl Metaball {
+    /// Creates a new Instance
+    /// - `position` the position of the metaball
+    /// - `radius` the radius of the metaball
+    pub fn new(position: Vec2, radius: f32) -> Self {
+        Self { position, radius }
     }
 }
 

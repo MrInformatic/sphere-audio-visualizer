@@ -1,0 +1,12 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+liblzma.workspace = true
+tar.workspace = true
+zip.workspace = true

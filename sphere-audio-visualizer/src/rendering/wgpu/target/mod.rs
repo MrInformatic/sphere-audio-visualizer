@@ -15,7 +15,7 @@ pub trait RenderTarget: Send + Sync {
     fn target_format(&self) -> TextureFormat;
 
     /// Retrives one texture from the render target
-    fn target_texture<'a>(&mut self, width: u32, height: u32, device: &Device) -> Self::Texture;
+    fn target_texture(&mut self, width: u32, height: u32, device: &Device) -> Self::Texture;
 }
 
 /// Abstracts a render target texture
