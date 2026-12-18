@@ -1,9 +1,9 @@
 use glam::{Vec2, Vec3A};
 use wgpu::{
-    include_wgsl, BindGroupDescriptor, BindGroupEntry, BufferUsages, Color, ColorTargetState,
-    ColorWrites, Device, FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState,
-    PrimitiveTopology, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, StoreOp, TextureFormat, TextureView, VertexState,
+    include_wgsl, BindGroupDescriptor, BufferUsages, Color, ColorTargetState, ColorWrites, Device,
+    FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState, PrimitiveTopology,
+    RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    StoreOp, TextureFormat, TextureView, VertexState,
 };
 
 use crate::{
@@ -11,9 +11,7 @@ use crate::{
     rendering::{
         scene::MetaballsScene,
         wgpu::{
-            utils::{
-                CommandQueue, {TypedBufferDeviceExt, TypedBufferInitDescriptor},
-            },
+            utils::{BufferExt, CommandQueue, TypedBufferDeviceExt, TypedBufferInitDescriptor},
             Pipeline,
         },
     },
@@ -56,7 +54,7 @@ impl MetaballsPipeline {
                 })],
             }),
             depth_stencil: None,
-            multiview: None,
+            multiview_mask: None,
             layout: None,
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleStrip,
@@ -133,14 +131,8 @@ impl Pipeline<MetaballsScene> for Metaballs {
         let bind_group = device.create_bind_group(&BindGroupDescriptor {
             label: None,
             entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: args_buffer.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: metaballs_buffer.as_entire_binding(),
-                },
+                args_buffer.as_entire_bind_group_entry(0),
+                metaballs_buffer.as_entire_bind_group_entry(1),
             ],
             layout: &layout,
         });
@@ -152,6 +144,7 @@ impl Pipeline<MetaballsScene> for Metaballs {
                 label: None,
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view: output_texture,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
                         load: LoadOp::Clear(Color::BLACK),
@@ -161,6 +154,7 @@ impl Pipeline<MetaballsScene> for Metaballs {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
 
             render_pass.set_pipeline(pipeline);

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 mod metaballs;
 mod raytracing;
 
@@ -12,6 +14,7 @@ pub trait SceneConverter<S> {
     /// The input scene type
     type Scene;
 
-    /// Converts a scene to the renderer specific format
-    fn convert(&self, scene: S, width: f32, height: f32) -> Self::Scene;
+    /// Converts a scene to the renderer specific format. `time` is the
+    /// duration of the audio visualized so far.
+    fn convert(&self, scene: S, width: f32, height: f32, time: Duration) -> Self::Scene;
 }

@@ -1,9 +1,9 @@
 use std::sync::{mpsc, Arc};
 
 use wgpu::{
-    Buffer, BufferDescriptor, BufferUsages, Device, Extent3d, ImageCopyBuffer, ImageDataLayout,
-    Maintain, Texture, TextureAspect, TextureDescriptor, TextureFormat, TextureUsages, TextureView,
-    TextureViewDescriptor, COPY_BYTES_PER_ROW_ALIGNMENT,
+    Buffer, BufferDescriptor, BufferUsages, Device, Extent3d, PollType, TexelCopyBufferInfo,
+    TexelCopyBufferLayout, Texture, TextureAspect, TextureDescriptor, TextureFormat, TextureUsages,
+    TextureView, TextureViewDescriptor, COPY_BYTES_PER_ROW_ALIGNMENT,
 };
 
 use crate::rendering::wgpu::utils::CommandQueue;
@@ -19,7 +19,7 @@ struct TextureBufferBundle {
 pub struct OffscreenTarget {
     texture_buffer_bundle: Option<Arc<TextureBufferBundle>>,
     texture_descriptor: TextureDescriptor<'static>,
-    image_data_layout: ImageDataLayout,
+    image_data_layout: TexelCopyBufferLayout,
     bytes_per_row: u32,
     format: OutputFormat,
 }
@@ -45,7 +45,7 @@ impl OffscreenTarget {
         Self {
             texture_buffer_bundle: None,
             texture_descriptor,
-            image_data_layout: ImageDataLayout::default(),
+            image_data_layout: TexelCopyBufferLayout::default(),
             bytes_per_row: 0,
             format,
         }
@@ -93,7 +93,7 @@ impl RenderTarget for OffscreenTarget {
                 size: size as u64,
             });
 
-            self.image_data_layout = ImageDataLayout {
+            self.image_data_layout = TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(self.bytes_per_row),
                 rows_per_image: Some(height),
@@ -115,6 +115,7 @@ impl RenderTarget for OffscreenTarget {
                 mip_level_count: None,
                 base_array_layer: 0,
                 array_layer_count: None,
+                usage: None,
             });
 
         OffscreenTargetTexture {
@@ -132,7 +133,7 @@ impl RenderTarget for OffscreenTarget {
 pub struct OffscreenTargetTexture {
     texture_view: TextureView,
     texture_buffer_bundle: Arc<TextureBufferBundle>,
-    image_data_layout: ImageDataLayout,
+    image_data_layout: TexelCopyBufferLayout,
     subpixels_per_row: u32,
     copy_size: Extent3d,
     format: OutputFormat,
@@ -150,7 +151,7 @@ impl RenderTargetTexture for OffscreenTargetTexture {
 
         command_encoder.copy_texture_to_buffer(
             self.texture_buffer_bundle.texture.as_image_copy(),
-            ImageCopyBuffer {
+            TexelCopyBufferInfo {
                 buffer: &self.texture_buffer_bundle.buffer,
                 layout: self.image_data_layout,
             },
@@ -166,10 +167,10 @@ impl RenderTargetTexture for OffscreenTargetTexture {
             slice.map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
-            device.poll(Maintain::Wait);
+            device.poll(PollType::wait_indefinitely()).unwrap();
             receiver.recv().unwrap().unwrap();
 
-            let view = slice.get_mapped_range();
+            let view = slice.get_mapped_range().unwrap();
 
             let size_per_pixel = self.format.size_per_pixel();
 

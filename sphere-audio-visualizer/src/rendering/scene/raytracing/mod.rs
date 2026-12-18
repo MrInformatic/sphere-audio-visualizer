@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use glam::{vec2, vec3, vec3a, Mat4, Vec2, Vec3, Vec3A};
 
 use crate::{
@@ -187,7 +189,7 @@ impl Default for RaytracerSceneConverter {
 impl<S: IntoIterator<Item = Sphere3D>> SceneConverter<S> for RaytracerSceneConverter {
     type Scene = RaytracerScene;
 
-    fn convert(&self, spheres: S, width: f32, height: f32) -> Self::Scene {
+    fn convert(&self, spheres: S, width: f32, height: f32, _time: Duration) -> Self::Scene {
         let mut scene = RaytracerScene::new(
             PerspectiveCamera::new(
                 Mat4::from_translation(vec3(0.0f32, 0.0f32, -10.0f32)),

@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::Duration;
 
 use glam::{vec2, vec3a, Vec2, Vec3A};
 
@@ -83,23 +83,14 @@ impl MetaballsScene {
 
 /// Converts the 2D physics simultion result to the metaballs renderer scene
 /// format
-pub struct MetaballsSceneConverter {
-    start: Instant,
-}
-
-impl Default for MetaballsSceneConverter {
-    fn default() -> Self {
-        Self {
-            start: Instant::now(),
-        }
-    }
-}
+#[derive(Default)]
+pub struct MetaballsSceneConverter;
 
 impl<S: IntoIterator<Item = Sphere2D>> SceneConverter<S> for MetaballsSceneConverter {
     type Scene = MetaballsScene;
 
-    fn convert(&self, spheres: S, width: f32, height: f32) -> Self::Scene {
-        let hue = self.start.elapsed().as_secs_f32();
+    fn convert(&self, spheres: S, width: f32, height: f32, time: Duration) -> Self::Scene {
+        let hue = time.as_secs_f32();
 
         let mut scene = MetaballsScene::new(hue_to_rgb(hue % 6.0), vec2(width, height), 10.0);
 

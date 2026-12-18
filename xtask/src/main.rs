@@ -284,7 +284,7 @@ fn package(root: &Path, target: Option<String>, name: &str) -> Result<()> {
         &dist,
     )?;
     copy(&ffmpeg.executable, &dist)?;
-    for file in ["README.md", "LICENSE.md", "settings.yaml"] {
+    for file in ["README.md", "LICENSE.md", "settings.toml"] {
         copy(&root.join(file), &dist)?;
     }
     copy(&ffmpeg.license, &licenses)?;
