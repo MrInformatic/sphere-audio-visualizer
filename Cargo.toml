@@ -19,7 +19,6 @@ description = "A cross-platform audio visualizer based on gpu accellerated visua
 authors = ["Philipp Haustein <MrInformatic>"]
 version = "1.0.0"
 license = "MIT"
-license-file = "LICENSE.md"
 readme = "README.md"
 repository = "https://github.com/MrInformatic/sphere-audio-visualizer"
 
