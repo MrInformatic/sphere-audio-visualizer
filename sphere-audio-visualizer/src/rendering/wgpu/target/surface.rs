@@ -9,25 +9,35 @@ use super::{RenderTarget, RenderTargetTexture};
 
 /// A [`RenderTarget`] used for rendering on a surface
 pub struct SurfaceTarget {
-    surface: Surface,
+    surface: Surface<'static>,
     surface_configuration: SurfaceConfiguration,
 }
 
 impl SurfaceTarget {
     /// Creates a new instance
-    pub fn new(surface: Surface, adapter: &Adapter) -> Self {
+    pub fn new(surface: Surface<'static>, adapter: &Adapter) -> Self {
+        let capabilities = surface.get_capabilities(adapter);
+        // Mailbox avoids tearing without waiting for vsync, Fifo is always supported.
+        let present_mode = if capabilities.present_modes.contains(&PresentMode::Mailbox) {
+            PresentMode::Mailbox
+        } else {
+            PresentMode::Fifo
+        };
+
         let surface_configuration = SurfaceConfiguration {
-            format: surface
-                .get_preferred_format(adapter)
-                .unwrap_or(wgpu::TextureFormat::Rgba8UnormSrgb),
+            // The first format is the preferred one.
+            format: capabilities.formats[0],
             width: 0,
             height: 0,
-            present_mode: PresentMode::Mailbox,
+            present_mode,
             usage: TextureUsages::RENDER_ATTACHMENT,
+            alpha_mode: capabilities.alpha_modes[0],
+            desired_maximum_frame_latency: 2,
+            view_formats: vec![],
         };
 
         SurfaceTarget {
-            surface: surface,
+            surface,
             surface_configuration,
         }
     }
@@ -46,7 +56,7 @@ impl RenderTarget for SurfaceTarget {
             self.surface_configuration = SurfaceConfiguration {
                 width,
                 height,
-                ..self.surface_configuration
+                ..self.surface_configuration.clone()
             };
 
             self.surface.configure(device, &self.surface_configuration);

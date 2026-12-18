@@ -1,11 +1,11 @@
 //! Contains the WGPU Implementation for the rendering
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use thiserror::Error;
 use wgpu::{
-    Backends, Device, DeviceDescriptor, Instance, PowerPreference, Queue, RequestAdapterOptions,
-    RequestDeviceError, TextureFormat, TextureView,
+    Backends, CreateSurfaceError, Device, DeviceDescriptor, Instance, InstanceDescriptor,
+    PowerPreference, Queue, RequestAdapterOptions, RequestDeviceError, TextureFormat, TextureView,
 };
 use winit::window::Window;
 
@@ -16,12 +16,13 @@ mod pipeline;
 mod target;
 pub mod utils;
 
-const SHADER: &[u8] = include_bytes!(env!("sphere_audio_visualizer_spirv.spv"));
-
 /// Represents the errors which could happen when initializing the WGPU
 /// Rendering
 #[derive(Debug, Error)]
 pub enum WGPURendererInitError {
+    /// The surface for the window could not be created
+    #[error("surface creation failed!")]
+    SurfaceCreationFailed(#[from] CreateSurfaceError),
     /// There was no compatible adapter found
     #[error("no adapter found!")]
     NoAdapterFound,
@@ -41,12 +42,17 @@ impl WGPURenderer {
     /// the window is Some or not.
     /// Optionally a trace path can be specified for debugging purposes.
     pub async fn new(
-        window: Option<&Window>,
+        window: Option<Arc<Window>>,
         trace_path: Option<&Path>,
     ) -> Result<(Self, Option<SurfaceTarget>), WGPURendererInitError> {
-        let instance = Instance::new(Backends::all());
+        let instance = Instance::new(InstanceDescriptor {
+            backends: Backends::all(),
+            ..Default::default()
+        });
 
-        let surface = window.map(|window| unsafe { instance.create_surface(window) });
+        let surface = window
+            .map(|window| instance.create_surface(window))
+            .transpose()?;
 
         let adapter = {
             let request_adapter_options = RequestAdapterOptions {
@@ -63,8 +69,9 @@ impl WGPURenderer {
 
         let device_descriptor = DeviceDescriptor {
             label: Some("sphere-visualizer-device"),
-            features: adapter.features(),
-            limits: adapter.limits(),
+            required_features: adapter.features(),
+            required_limits: adapter.limits(),
+            memory_hints: Default::default(),
         };
 
         let (device, queue) = adapter
@@ -79,7 +86,7 @@ impl WGPURenderer {
     /// Creates a instance for onscreen rendering.
     /// Optionally a trace path can be specified for debugging purposes.
     pub async fn onscreen(
-        window: &Window,
+        window: Arc<Window>,
         trace_path: Option<&Path>,
     ) -> Result<(Self, SurfaceTarget), WGPURendererInitError> {
         let (this, surface) = Self::new(Some(window), trace_path).await?;
@@ -115,13 +122,4 @@ pub trait Pipeline<S> {
         output_format: TextureFormat,
         output_texture: &TextureView,
     );
-}
-
-/// Specifies the different supported shading languages
-#[derive(Clone, PartialEq, Eq)]
-pub enum ShadingLanguage {
-    /// Rust using rust-gpu <https://github.com/EmbarkStudios/rust-gpu>
-    Rust,
-    /// WGSL <https://gpuweb.github.io/gpuweb/wgsl/>
-    WGSL,
 }

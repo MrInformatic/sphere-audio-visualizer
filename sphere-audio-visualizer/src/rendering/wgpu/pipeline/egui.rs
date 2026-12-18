@@ -1,4 +1,4 @@
-use egui::{epaint::ClippedShape, ClippedMesh, Context, TexturesDelta};
+use egui::{epaint::ClippedShape, ClippedPrimitive, Context, TexturesDelta};
 use egui_wgpu_backend::{RenderPass, ScreenDescriptor};
 use wgpu::{Device, TextureFormat, TextureView};
 
@@ -27,7 +27,7 @@ pub struct EGUIRenderer {
 /// The Scene representation for the [`EGUIRenderer`]
 pub struct EGUIScene {
     screen_descriptor: ScreenDescriptor,
-    paint_jobs: Vec<ClippedMesh>,
+    paint_jobs: Vec<ClippedPrimitive>,
     textures: TexturesDelta,
 }
 
@@ -39,7 +39,7 @@ impl EGUIScene {
         shapes: Vec<ClippedShape>,
         screen_descriptor: ScreenDescriptor,
     ) -> Self {
-        let paint_jobs = context.tessellate(shapes);
+        let paint_jobs = context.tessellate(shapes, screen_descriptor.scale_factor);
 
         Self {
             screen_descriptor,

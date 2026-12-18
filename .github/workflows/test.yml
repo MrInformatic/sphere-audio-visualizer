@@ -12,16 +12,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v2
-      
-      - name: Install GStreamer
-        uses: MrInformatic/install-gstreamer-action@v1.0.0
-        with:
-          arch: amd64
-          version: "1.22.0"
-      
+      - uses: actions/checkout@v4
+
       - name: Cache
-        uses: actions/cache@v2
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
@@ -29,18 +23,14 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - uses: actions-rs/toolchain@v1
-        with:
-          toolchain: nightly
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
+      - name: Fetch FFmpeg
+        run: cargo xtask ffmpeg
 
       - name: Build
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-          args: --release --verbose
-      
+        run: cargo xtask build --release --verbose
+
       - name: Test
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
-          args: --release --verbose
+        run: cargo xtask test --release --verbose

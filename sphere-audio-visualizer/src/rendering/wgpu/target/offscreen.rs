@@ -1,4 +1,4 @@
-use std::{num::NonZeroU32, sync::Arc};
+use std::sync::{mpsc, Arc};
 
 use wgpu::{
     Buffer, BufferDescriptor, BufferUsages, Device, Extent3d, ImageCopyBuffer, ImageDataLayout,
@@ -39,6 +39,7 @@ impl OffscreenTarget {
                 depth_or_array_layers: 1,
             },
             usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            view_formats: &[],
         };
 
         Self {
@@ -94,8 +95,8 @@ impl RenderTarget for OffscreenTarget {
 
             self.image_data_layout = ImageDataLayout {
                 offset: 0,
-                bytes_per_row: NonZeroU32::new(self.bytes_per_row),
-                rows_per_image: NonZeroU32::new(height),
+                bytes_per_row: Some(self.bytes_per_row),
+                rows_per_image: Some(height),
             };
 
             self.texture_buffer_bundle = Some(Arc::new(TextureBufferBundle { texture, buffer }));
@@ -119,9 +120,9 @@ impl RenderTarget for OffscreenTarget {
         OffscreenTargetTexture {
             texture_buffer_bundle,
             texture_view,
-            image_data_layout: self.image_data_layout.clone(),
+            image_data_layout: self.image_data_layout,
             subpixels_per_row: self.bytes_per_row,
-            copy_size: self.texture_descriptor.size.clone(),
+            copy_size: self.texture_descriptor.size,
             format: self.format,
         }
     }
@@ -155,13 +156,18 @@ impl RenderTargetTexture for OffscreenTargetTexture {
             },
             self.copy_size,
         );
+        // The copy has to run before the buffer is mapped.
+        queue.submit();
 
         let image = {
             let slice = self.texture_buffer_bundle.buffer.slice(..);
 
-            let future = slice.map_async(wgpu::MapMode::Read);
+            let (sender, receiver) = mpsc::channel();
+            slice.map_async(wgpu::MapMode::Read, move |result| {
+                let _ = sender.send(result);
+            });
             device.poll(Maintain::Wait);
-            pollster::block_on(future).unwrap();
+            receiver.recv().unwrap().unwrap();
 
             let view = slice.get_mapped_range();
 
