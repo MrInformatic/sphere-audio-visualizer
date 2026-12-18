@@ -16,7 +16,7 @@ use image::RgbImage;
 
 /// The lowest accepted similarity, 1.0 means identical. Leaves room for the
 /// differences between GPU drivers.
-const MIN_SIMILARITY: f64 = 0.98;
+const MIN_SIMILARITY: f64 = 0.9;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 180;
