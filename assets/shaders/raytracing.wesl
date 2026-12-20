@@ -1,3 +1,5 @@
+import package::filmic::filmic;
+
 fn shlick(direction: vec3<f32>, normal: vec3<f32>, n1: f32, n2: f32) -> f32 {
     let dot = dot(direction, normal);
     let r = (n1 - n2) / (n1 + n2);
@@ -363,12 +365,6 @@ fn prime_ray(camera: Camera, sample: vec2<f32>) -> Ray {
     return ray;
 }
 
-fn tonemapFilmic(x: vec3<f32>) -> vec3<f32> {
-    let X: vec3<f32> = max(vec3<f32>(0.0), x - 0.004);
-    let result: vec3<f32> = (X * (6.2 * X + 0.5)) / (X * (6.2 * X + 1.7) + 0.06);
-    return pow(result, vec3<f32>(2.2));
-}
-
 @vertex
 fn vertex(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
     let x = f32(vertex_index & 1u) * 2.0 - 1.0;
@@ -383,5 +379,5 @@ fn vertex(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f
 fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let prime_ray = prime_ray(args.raytracer_args.camera, position.xy);
 
-    return vec4<f32>(tonemapFilmic(radiance(prime_ray)), 1.0);
+    return filmic(vec4<f32>(radiance(prime_ray), 1.0));
 }

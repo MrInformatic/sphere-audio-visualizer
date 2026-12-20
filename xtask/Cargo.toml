@@ -7,6 +7,6 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-liblzma.workspace = true
+lzma-rust2.workspace = true
 tar.workspace = true
 zip.workspace = true

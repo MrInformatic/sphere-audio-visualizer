@@ -1,0 +1,59 @@
+# The "Filmic" view of Blender 3.6, reduced to the color spaces it needs. The
+# shaders use the first view of the first display, which has to output sRGB.
+#
+# Filmic Dynamic Range LUT configuration crafted by Troy James Sobotka with
+# special thanks and feedback from Guillermo, Claudio Rocha, Bassam Kurdali,
+# Eugenio Pignataro, Henri Hebeisen, Jason Clarke, Haarm-Peter Duiker, Thomas
+# Mansencal, and Timothy Lottes.
+
+ocio_profile_version: 2
+
+search_path: "luts"
+strictparsing: true
+luma: [0.2126, 0.7152, 0.0722]
+
+roles:
+  default: Linear
+  scene_linear: Linear
+
+displays:
+  sRGB:
+    - !<View> {name: Filmic, colorspace: Filmic sRGB}
+
+colorspaces:
+  - !<ColorSpace>
+    name: Linear
+    family: linear
+    equalitygroup:
+    bitdepth: 32f
+    description: |
+      Rec. 709 (Full Range), Blender native linear space
+    isdata: false
+
+  - !<ColorSpace>
+    name: Filmic Log
+    family: log
+    equalitygroup:
+    bitdepth: 32f
+    description: |
+      Log based filmic shaper with 16.5 stops of latitude, and 25 stops of dynamic range
+    isdata: false
+    from_reference: !<GroupTransform>
+        children:
+            - !<AllocationTransform> {allocation: lg2, vars: [-12.473931188, 12.526068812]}
+            - !<FileTransform> {src: filmic_desat65cube.spi3d, interpolation: best}
+            - !<AllocationTransform> {allocation: uniform, vars: [0, 0.66]}
+    to_reference: !<AllocationTransform> {allocation: lg2, vars: [-12.473931188, 4.026068812], direction: inverse}
+
+  - !<ColorSpace>
+    name: Filmic sRGB
+    family:
+    equalitygroup:
+    bitdepth: 32f
+    description: |
+      sRGB display space with Filmic view transform
+    isdata: false
+    from_reference: !<GroupTransform>
+        children:
+            - !<ColorSpaceTransform> {src: Linear, dst: Filmic Log}
+            - !<FileTransform> {src: filmic_to_0-70_1-03.spi1d, interpolation: linear}

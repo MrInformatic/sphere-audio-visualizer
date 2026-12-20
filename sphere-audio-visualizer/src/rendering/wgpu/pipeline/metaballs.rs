@@ -1,7 +1,7 @@
 use glam::{Vec2, Vec3A};
 use wgpu::{
-    include_wgsl, BindGroupDescriptor, BufferUsages, Color, ColorTargetState, ColorWrites, Device,
-    FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState, PrimitiveTopology,
+    BindGroup, BindGroupDescriptor, BufferUsages, Color, ColorTargetState, ColorWrites, Device,
+    FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState, PrimitiveTopology, Queue,
     RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
     StoreOp, TextureFormat, TextureView, VertexState,
 };
@@ -11,13 +11,18 @@ use crate::{
     rendering::{
         scene::MetaballsScene,
         wgpu::{
-            utils::{BufferExt, CommandQueue, TypedBufferDeviceExt, TypedBufferInitDescriptor},
+            utils::{
+                load_shader, BufferExt, CommandQueue, TypedBufferDeviceExt,
+                TypedBufferInitDescriptor,
+            },
             Pipeline,
         },
     },
 };
 
-/// The shader arguments, laid out like `Args` in metaballs.wgsl
+use super::filmic::Filmic;
+
+/// The shader arguments, laid out like `Args` in metaballs.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 struct MetaballsArgs {
@@ -29,11 +34,16 @@ struct MetaballsArgs {
     zoom: f32,
 }
 
-struct MetaballsPipeline(RenderPipeline, TextureFormat);
+struct MetaballsPipeline {
+    pipeline: RenderPipeline,
+    target_format: TextureFormat,
+    filmic_bind_group: BindGroup,
+}
 
 impl MetaballsPipeline {
-    fn new(device: &Device, target_format: TextureFormat) -> Self {
-        let shader_module = device.create_shader_module(include_wgsl!("metaballs.wgsl"));
+    fn new(device: &Device, queue: &Queue, target_format: TextureFormat) -> Self {
+        let filmic = Filmic::new();
+        let shader_module = load_shader(device, "metaballs", ("filmic", filmic.shader()));
 
         let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("sphere-visualizer-metaballs-pipeline"),
@@ -65,7 +75,11 @@ impl MetaballsPipeline {
             cache: None,
         });
 
-        Self(pipeline, target_format)
+        Self {
+            filmic_bind_group: filmic.bind_group(device, queue, &pipeline.get_bind_group_layout(1)),
+            pipeline,
+            target_format,
+        }
     }
 }
 
@@ -100,13 +114,17 @@ impl Pipeline<MetaballsScene> for Metaballs {
         output_format: TextureFormat,
         output_texture: &TextureView,
     ) {
-        let pipeline = self
-            .pipeline
-            .get_or_insert_with(|| MetaballsPipeline::new(device, output_format));
-        if pipeline.1 != output_format {
-            *pipeline = MetaballsPipeline::new(device, output_format);
+        let pipeline = self.pipeline.get_or_insert_with(|| {
+            MetaballsPipeline::new(device, command_queue.queue(), output_format)
+        });
+        if pipeline.target_format != output_format {
+            *pipeline = MetaballsPipeline::new(device, command_queue.queue(), output_format);
         }
-        let pipeline = &pipeline.0;
+        let MetaballsPipeline {
+            pipeline,
+            filmic_bind_group,
+            ..
+        } = &*pipeline;
 
         let metaballs_buffer = device.create_typed_buffer_init(&TypedBufferInitDescriptor {
             label: None,
@@ -159,6 +177,7 @@ impl Pipeline<MetaballsScene> for Metaballs {
 
             render_pass.set_pipeline(pipeline);
             render_pass.set_bind_group(0, &bind_group, &[]);
+            render_pass.set_bind_group(1, filmic_bind_group, &[]);
 
             render_pass.draw(0..4, 0..1);
         }

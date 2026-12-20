@@ -1,6 +1,6 @@
 # Sphere Audio Visualizer
 
-The Sphere Audio Visualizer is a cross-platform audio visualizer based on GPU-accelerated visualizations. The shaders are implemented in [WGSL](https://gpuweb.github.io/gpuweb/wgsl/). Thanks to [WGPU](https://wgpu.rs/) the software is compatible with Vulkan, D3D12, D3D11, Metal, WebGPU, WebGL and OpenGLES. Thanks to [FFmpeg](https://ffmpeg.org/) the software can play a variety of audio files and export the results to a variety of encodings.
+The Sphere Audio Visualizer is a cross-platform audio visualizer based on GPU-accelerated visualizations. The shaders are implemented in [WESL](https://wesl-lang.dev/) and compiled to [WGSL](https://gpuweb.github.io/gpuweb/wgsl/) when the application starts. Thanks to [WGPU](https://wgpu.rs/) the software is compatible with Vulkan, D3D12, D3D11, Metal, WebGPU, WebGL and OpenGLES. Thanks to [FFmpeg](https://ffmpeg.org/) the software can play a variety of audio files and export the results to a variety of encodings.
 
 ## Table of content
 
@@ -47,6 +47,9 @@ cargo xtask package --name my_package
 The result is placed in `dist/my_package`. Note that the bundled `ffmpeg` is a GPLv3 build
 (it contains x264 and x265), its license text is copied to `dist/my_package/licenses/ffmpeg`.
 
+The shaders and the color management config (`config.ocio`) are loaded from [assets](assets) at runtime, either from the working
+directory or from the directory of the executable.
+
 A video can also be exported without opening a window, see
 `sphere-audio-visualizer-desktop export --help`.
 
@@ -82,8 +85,11 @@ This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md
 - WGPU <https://wgpu.rs/>
 - WInit <https://github.com/rust-windowing/winit>
 - WGSL <https://gpuweb.github.io/gpuweb/wgsl/>
+- WESL <https://github.com/webgpu-tools/wesl-rs>
 - EGUI <https://github.com/emilk/egui>
 - Rapier <https://www.rapier.rs/>
 - Rayon <https://github.com/rayon-rs/rayon>
 - FFmpeg <https://ffmpeg.org/>
 - cpal <https://github.com/RustAudio/cpal>
+- ocio-rs <https://github.com/doubleailes/ocio-rs>
+- Filmic Blender by Troy Sobotka <https://github.com/sobotka/filmic-blender>

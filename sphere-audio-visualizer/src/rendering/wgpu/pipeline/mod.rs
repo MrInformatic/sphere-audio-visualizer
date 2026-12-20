@@ -1,4 +1,5 @@
 mod egui;
+mod filmic;
 mod metaballs;
 mod raytracing;
 

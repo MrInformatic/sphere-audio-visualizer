@@ -27,6 +27,8 @@ egui-wgpu.workspace = true
 winit.workspace = true
 egui-winit.workspace = true
 ptr_meta.workspace = true
+ocio.workspace = true
+wesl.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true

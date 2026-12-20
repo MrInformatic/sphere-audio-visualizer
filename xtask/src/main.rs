@@ -5,6 +5,7 @@ use std::{
     env,
     ffi::OsString,
     fs,
+    io::BufReader,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -207,7 +208,7 @@ fn extract(archive: &Path, dest: &Path) -> Result<()> {
             }
         }
     } else {
-        let mut tar = tar::Archive::new(liblzma::read::XzDecoder::new(file));
+        let mut tar = tar::Archive::new(lzma_rust2::XzReader::new(BufReader::new(file), true));
         for entry in tar.entries()? {
             let mut entry = entry?;
             if entry.header().entry_type().is_file() && entry.path()?.file_name() == Some(name) {
@@ -287,6 +288,7 @@ fn package(root: &Path, target: Option<String>, name: &str) -> Result<()> {
     for file in ["README.md", "LICENSE.md", "settings.toml"] {
         copy(&root.join(file), &dist)?;
     }
+    copy_dir(&root.join("assets"), &dist.join("assets"))?;
     copy(&ffmpeg.license, &licenses)?;
 
     eprintln!("Packaged into {}", dist.display());
@@ -298,5 +300,19 @@ fn copy(file: &Path, dir: &Path) -> Result<()> {
     let dest = dir.join(file.file_name().unwrap());
     fs::copy(file, &dest)
         .with_context(|| format!("failed to copy {} to {}", file.display(), dest.display()))?;
+    Ok(())
+}
+
+/// Copies the contents of the directory `src` into `dest`.
+fn copy_dir(src: &Path, dest: &Path) -> Result<()> {
+    fs::create_dir_all(dest)?;
+    for entry in fs::read_dir(src).with_context(|| format!("failed to read {}", src.display()))? {
+        let path = entry?.path();
+        if path.is_dir() {
+            copy_dir(&path, &dest.join(path.file_name().unwrap()))?;
+        } else {
+            copy(&path, dest)?;
+        }
+    }
     Ok(())
 }

@@ -29,7 +29,7 @@ fn hue_to_rgb(hue: f32) -> Vec3A {
     }
 }
 
-/// Stores the properties of a Metaball, laid out like `Sphere` in metaballs.wgsl
+/// Stores the properties of a Metaball, laid out like `Sphere` in metaballs.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 pub struct Metaball {
@@ -92,7 +92,8 @@ impl<S: IntoIterator<Item = Sphere2D>> SceneConverter<S> for MetaballsSceneConve
     fn convert(&self, spheres: S, width: f32, height: f32, time: Duration) -> Self::Scene {
         let hue = time.as_secs_f32();
 
-        let mut scene = MetaballsScene::new(hue_to_rgb(hue % 6.0), vec2(width, height), 10.0);
+        // Shows the same section as the camera of the raytracer
+        let mut scene = MetaballsScene::new(hue_to_rgb(hue % 6.0), vec2(width, height), 15.0);
 
         for sphere in spheres {
             scene.add_metaball(Metaball::new(

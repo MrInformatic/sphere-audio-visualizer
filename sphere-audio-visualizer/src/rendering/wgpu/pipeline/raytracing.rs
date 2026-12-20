@@ -1,6 +1,6 @@
 use wgpu::{
-    include_wgsl, BindGroupDescriptor, BufferUsages, Color, ColorTargetState, ColorWrites, Device,
-    FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState, PrimitiveTopology,
+    BindGroup, BindGroupDescriptor, BufferUsages, Color, ColorTargetState, ColorWrites, Device,
+    FragmentState, LoadOp, Operations, PolygonMode, PrimitiveState, PrimitiveTopology, Queue,
     RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
     StoreOp, TextureFormat, TextureView, VertexState,
 };
@@ -13,13 +13,18 @@ use crate::{
             ShapeCollection, Sphere, AABB,
         },
         wgpu::{
-            utils::{BufferExt, CommandQueue, TypedBufferDeviceExt, TypedBufferInitDescriptor},
+            utils::{
+                load_shader, BufferExt, CommandQueue, TypedBufferDeviceExt,
+                TypedBufferInitDescriptor,
+            },
             Pipeline,
         },
     },
 };
 
-/// The shader arguments, laid out like `Args` in raytracing.wgsl
+use super::filmic::Filmic;
+
+/// The shader arguments, laid out like `Args` in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 struct RaytracingArgs {
@@ -27,7 +32,7 @@ struct RaytracingArgs {
     scene_args: SceneArgs,
 }
 
-/// Laid out like `RaytracerArgs` in raytracing.wgsl
+/// Laid out like `RaytracerArgs` in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 struct RaytracerArgs {
@@ -37,7 +42,7 @@ struct RaytracerArgs {
     bounces: u32,
 }
 
-/// Laid out like `SceneArgs` in raytracing.wgsl
+/// Laid out like `SceneArgs` in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 struct SceneArgs {
@@ -45,11 +50,16 @@ struct SceneArgs {
     spheres_bounding_box: AABB,
 }
 
-struct RaytracerPipeline(RenderPipeline, TextureFormat);
+struct RaytracerPipeline {
+    pipeline: RenderPipeline,
+    target_format: TextureFormat,
+    filmic_bind_group: BindGroup,
+}
 
 impl RaytracerPipeline {
-    fn new(device: &Device, target_format: TextureFormat) -> Self {
-        let shader_module = device.create_shader_module(include_wgsl!("raytracing.wgsl"));
+    fn new(device: &Device, queue: &Queue, target_format: TextureFormat) -> Self {
+        let filmic = Filmic::new();
+        let shader_module = load_shader(device, "raytracing", ("filmic", filmic.shader()));
 
         let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("sphere-visualizer-raytracing-pipeline"),
@@ -81,7 +91,11 @@ impl RaytracerPipeline {
             cache: None,
         });
 
-        Self(pipeline, target_format)
+        Self {
+            filmic_bind_group: filmic.bind_group(device, queue, &pipeline.get_bind_group_layout(1)),
+            pipeline,
+            target_format,
+        }
     }
 }
 
@@ -116,13 +130,17 @@ impl Pipeline<RaytracerScene> for Raytracer {
         output_format: TextureFormat,
         target_texture: &TextureView,
     ) {
-        let pipeline = self
-            .pipeline
-            .get_or_insert_with(|| RaytracerPipeline::new(device, output_format));
-        if pipeline.1 != output_format {
-            *pipeline = RaytracerPipeline::new(device, output_format);
+        let pipeline = self.pipeline.get_or_insert_with(|| {
+            RaytracerPipeline::new(device, command_queue.queue(), output_format)
+        });
+        if pipeline.target_format != output_format {
+            *pipeline = RaytracerPipeline::new(device, command_queue.queue(), output_format);
         }
-        let pipeline = &pipeline.0;
+        let RaytracerPipeline {
+            pipeline,
+            filmic_bind_group,
+            ..
+        } = &*pipeline;
 
         let spheres = scene.shapes::<Sphere>();
         let spheres_bounding_box = spheres
@@ -210,6 +228,7 @@ impl Pipeline<RaytracerScene> for Raytracer {
 
             render_pass.set_pipeline(pipeline);
             render_pass.set_bind_group(0, &bind_group, &[]);
+            render_pass.set_bind_group(1, filmic_bind_group, &[]);
 
             render_pass.draw(0..4, 0..1);
         }
