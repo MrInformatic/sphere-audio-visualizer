@@ -16,7 +16,7 @@ mod shape;
 
 const SPHERE_N: f32 = 1.45;
 
-/// Implements a perspective camera, laid out like `Camera` in raytracing.wgsl
+/// Implements a perspective camera, laid out like `Camera` in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 pub struct PerspectiveCamera {
@@ -46,14 +46,14 @@ impl PerspectiveCamera {
 }
 
 /// A Background which emits the same amount of light into all directions,
-/// laid out like `Background` in raytracing.wgsl
+/// laid out like `Background` in raytracing.wesl
 #[repr(C, align(16))]
 pub struct ConstantBackground {
     /// Represents the color and intensity of the light emitted by the background
     pub color: Vec3A,
 }
 
-/// Implements a point light, laid out like `PointLight` in raytracing.wgsl
+/// Implements a point light, laid out like `PointLight` in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 pub struct PointLight {
@@ -192,7 +192,7 @@ impl<S: IntoIterator<Item = Sphere3D>> SceneConverter<S> for RaytracerSceneConve
     fn convert(&self, spheres: S, width: f32, height: f32, _time: Duration) -> Self::Scene {
         let mut scene = RaytracerScene::new(
             PerspectiveCamera::new(
-                Mat4::from_translation(vec3(0.0f32, 0.0f32, -10.0f32)),
+                Mat4::from_translation(vec3(0.0f32, 0.0f32, -12.0f32)),
                 vec2(width, height),
                 std::f32::consts::PI / 4.0,
                 0.0001,

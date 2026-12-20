@@ -8,7 +8,7 @@ pub trait Shape: Send + Sync {
     fn bounding_box(&self) -> AABB;
 }
 
-/// An Axis Aligned Bounding Box, laid out like `AABB` in raytracing.wgsl
+/// An Axis Aligned Bounding Box, laid out like `AABB` in raytracing.wesl
 #[repr(C, align(16))]
 #[derive(Clone)]
 pub struct AABB {
@@ -46,7 +46,7 @@ impl AABB {
     }
 }
 
-/// Implements a sphere shape with glossy material, laid out like `Sphere` in raytracing.wgsl
+/// Implements a sphere shape with glossy material, laid out like `Sphere` in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 pub struct Sphere {
@@ -83,7 +83,7 @@ impl Shape for Sphere {
 
 /// Implements a rectangle shape with a normal pointing into positive y-axis
 /// direction, a side length of 1.0 and emissive material, laid out like `Rect`
-/// in raytracing.wgsl
+/// in raytracing.wesl
 #[repr(C, align(16))]
 #[allow(dead_code, reason = "the fields are read by the shader")]
 pub struct Rect {

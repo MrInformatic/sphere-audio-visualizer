@@ -5,12 +5,18 @@ use std::time::Duration;
 use rand::{rngs::StdRng, RngExt, SeedableRng};
 use rapier2d::{
     math::Vec2,
-    prelude::{ColliderBuilder, ColliderHandle, PhysicsWorld, RigidBodyBuilder, RigidBodyHandle},
+    prelude::{
+        ColliderBuilder, ColliderHandle, PhysicsWorld, RigidBodyBuilder, RigidBodyHandle,
+        SpringCoefficients,
+    },
 };
 
 use crate::module::Module;
 
-use super::{SimulationSettings, Simulator, SPHERE_MIN_RADIUS};
+use super::{
+    SimulationSettings, Simulator, CONTACT_DAMPING_RATIO, CONTACT_FREQUENCY, MAX_SEPARATION_SPEED,
+    SPHERE_MIN_RADIUS, SPRING_DAMPING_RATIO, SPRING_FREQUENCY,
+};
 
 /// Stores data from a 2D sphere
 pub struct Sphere2D {
@@ -38,10 +44,15 @@ pub struct Simulation2D {
 impl Simulation2D {
     /// Creates a new instance
     pub fn new(min_radius: f32) -> Self {
-        let world = PhysicsWorld {
+        let mut world = PhysicsWorld {
             gravity: Default::default(),
             ..Default::default()
         };
+        world.integration_parameters.contact_softness =
+            SpringCoefficients::new(CONTACT_FREQUENCY, CONTACT_DAMPING_RATIO);
+        world
+            .integration_parameters
+            .normalized_max_corrective_velocity = MAX_SEPARATION_SPEED;
 
         let spheres = vec![];
 
@@ -87,7 +98,7 @@ impl Simulator for Simulation2D {
         }
 
         for (i, level) in levels.iter().enumerate() {
-            let radius = self.min_radius.max(*level * 2.0);
+            let radius = self.min_radius.max(*level);
 
             match self.spheres.get_mut(i) {
                 Some(sphere) => {
@@ -100,12 +111,11 @@ impl Simulator for Simulation2D {
                     }
 
                     if let Some(rigid_body) = self.world.bodies.get_mut(sphere.rigid_body) {
-                        let current_position = rigid_body.translation();
+                        let displacement = rigid_body.translation() - sphere.origin;
+                        let acceleration = -displacement * SPRING_FREQUENCY * SPRING_FREQUENCY;
 
-                        rigid_body.set_translation(
-                            sphere.origin
-                                + (current_position - sphere.origin)
-                                    * (1.0 - f32::powf(0.99, delta_time_seconds)),
+                        rigid_body.set_linvel(
+                            rigid_body.linvel() + acceleration * delta_time_seconds,
                             true,
                         );
                     }
@@ -116,7 +126,10 @@ impl Simulator for Simulation2D {
                         self.rng.random_range(-0.05..0.05),
                     );
 
-                    let rigid_body = RigidBodyBuilder::dynamic().translation(origin).build();
+                    let rigid_body = RigidBodyBuilder::dynamic()
+                        .translation(origin)
+                        .linear_damping(2.0 * SPRING_DAMPING_RATIO * SPRING_FREQUENCY)
+                        .build();
 
                     let collider = ColliderBuilder::ball(radius)
                         .friction(0.0)

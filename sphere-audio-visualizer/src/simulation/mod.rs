@@ -10,6 +10,22 @@ mod scene_3d;
 
 const SPHERE_MIN_RADIUS: f32 = 0.1;
 
+/// The angular frequency in radians per second of the springs which pull the
+/// spheres back to their origin. Lower values are softer.
+const SPRING_FREQUENCY: f32 = 6.0;
+/// The damping ratio of the springs. Below 1.0 the spheres swing past their
+/// origin before they come to rest.
+const SPRING_DAMPING_RATIO: f32 = 0.5;
+
+/// How firmly overlapping spheres push each other apart, as natural frequency in
+/// Hz. The default of Rapier is too soft for spheres which grow with the music.
+const CONTACT_FREQUENCY: f32 = 120.0;
+/// The damping ratio of the contacts. Higher values are softer.
+const CONTACT_DAMPING_RATIO: f32 = 1.0;
+/// The maximum speed at which overlapping spheres are pushed apart. Higher values
+/// reduce the overlap on hard beats, but fling the spheres away.
+const MAX_SEPARATION_SPEED: f32 = 10.0;
+
 /// Stores the settings of the [`Simulation2D`] [`Simulation3D`] physics simulations
 #[derive(Clone)]
 pub struct SimulationSettings {
