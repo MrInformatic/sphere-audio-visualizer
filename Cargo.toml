@@ -35,13 +35,13 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 image-compare = "0.5"
 liblzma = { version = "0.4", features = ["static"] }
 pollster = "1.0"
-pprof = { version = "0.15", features = ["criterion", "flamegraph"] }
 ptr_meta = "0.3"
 rand = "0.10"
 rapier2d = "0.36"
 rapier3d = "0.36"
 rayon = "1.12"
 rfd = "0.18"
+rpprof = { version = "0.18", features = ["criterion", "flamegraph"] }
 serde = { version = "1.0", features = ["derive"] }
 sphere-audio-visualizer = { path = "sphere-audio-visualizer" }
 tar = "0.4"

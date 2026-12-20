@@ -1,7 +1,7 @@
 //! Benchmarks the spectrum analysis algorithm
 
 use criterion::{criterion_group, criterion_main, Criterion};
-use pprof::criterion::{Output, PProfProfiler};
+use rpprof::criterion::{Output, PProfProfiler};
 use sphere_audio_visualizer::audio_analysis::{Samples, Spectrum};
 
 pub fn spectrum_benchmark(c: &mut Criterion) {

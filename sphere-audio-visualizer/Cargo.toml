@@ -32,7 +32,7 @@ ptr_meta.workspace = true
 criterion.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
-pprof.workspace = true
+rpprof.workspace = true
 
 [[bench]]
 name = "spectrum"

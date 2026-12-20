@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use criterion::{criterion_group, criterion_main, Criterion};
-use pprof::criterion::{Output, PProfProfiler};
 use rand::{prelude::StdRng, RngExt, SeedableRng};
+use rpprof::criterion::{Output, PProfProfiler};
 use sphere_audio_visualizer::simulation::{Simulation2D, Simulation3D, Simulator};
 
 /// Benchmakrs the speed of the 2d physics simulation
